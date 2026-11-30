@@ -23,6 +23,29 @@ function reading(id: string, value: number): IndicatorReading {
 }
 
 describe("macro risk scoring", () => {
+  it("reports the actual inputs behind coverage, including a curve that needs both yields", () => {
+    const short = reading("rates-2y", 4);
+    const long = reading("rates-10y", 4.2);
+    const partial = calculateRiskScore({ readings: [short] });
+    expect(partial.components.find(c => c.id === "rates")?.usedInputIds).toEqual([]);
+    const full = calculateRiskScore({ readings: [short, long, reading("inflation-core-cpi", 2.8)] });
+    expect(full.components.find(c => c.id === "rates")?.usedInputIds).toEqual(["rates-10y-minus-2y"]);
+    expect(full.components.find(c => c.id === "inflation")?.usedInputIds).toEqual(["inflation-core-cpi"]);
+    expect(full.components.every(c => c.inputsUsed === c.usedInputIds?.length)).toBe(true);
+  });
+
+  it("keeps weekly ICI flows independent of the score and coverage", () => {
+    const generatedAt = "2026-09-02T00:00:00.000Z";
+    const readings = [reading("positioning-vix", 20)];
+    const baseline = calculateRiskScore({ readings, generatedAt });
+    for (const flow of [-25000, 25000]) {
+      expect(calculateRiskScore({
+        readings: [...readings, reading("positioning-fund-flows", flow)],
+        generatedAt,
+      })).toEqual(baseline);
+    }
+  });
+
   it("maps a fully supportive input set to a high score", () => {
     const readings = [
       reading("rates-2y", 3.5), reading("rates-10y", 4.2), reading("rates-real-10y", 0.5),

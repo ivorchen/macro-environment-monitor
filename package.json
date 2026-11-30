@@ -10,6 +10,8 @@
     "alpha:start": "pnpm redis:up && pnpm build && pnpm start --hostname 127.0.0.1",
     "alpha:tunnel": "ngrok http http://127.0.0.1:3000 --url https://salute-pang-bottom.ngrok-free.dev",
     "moments:prepare": "node scripts/prepare-moments.mjs",
+    "time-machine:build": "jiti scripts/build-historical-dataset.ts",
+    "time-machine:verify": "jiti scripts/verify-dataset-coverage.ts",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

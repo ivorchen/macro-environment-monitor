@@ -34,26 +34,37 @@ function numericMonthlyData(data: BlsDatum[] | undefined) {
     .sort((a, b) => observationDate(b).localeCompare(observationDate(a)));
 }
 
-function transformedValue(source: IndicatorSourceDefinition, data: BlsDatum[]) {
+function resolveBlsValue(
+  source: IndicatorSourceDefinition,
+  data: BlsDatum[],
+): { value: number; datum: BlsDatum } | null {
   const latest = data[0];
   if (!latest) return null;
 
   if (source.calculation === "period-change") {
     const previous = data[1];
-    return previous ? Number(latest.value) - Number(previous.value) : null;
+    return previous ? { value: Number(latest.value) - Number(previous.value), datum: latest } : null;
   }
 
   if (source.calculation === "year-over-year-percent") {
-    const previousYear = data.find(
-      (datum) =>
-        Number(datum.year) === Number(latest.year) - 1 &&
-        datum.period === latest.period,
-    );
-    if (!previousYear || Number(previousYear.value) === 0) return null;
-    return (Number(latest.value) / Number(previousYear.value) - 1) * 100;
+    for (const candidate of data) {
+      const previousYear = data.find(
+        (datum) =>
+          Number(datum.year) === Number(candidate.year) - 1 &&
+          datum.period === candidate.period &&
+          Number(datum.value) !== 0,
+      );
+      if (previousYear) {
+        return {
+          value: (Number(candidate.value) / Number(previousYear.value) - 1) * 100,
+          datum: candidate,
+        };
+      }
+    }
+    return null;
   }
 
-  return Number(latest.value);
+  return { value: Number(latest.value), datum: latest };
 }
 
 export async function fetchBlsReadings(
@@ -88,14 +99,13 @@ export async function fetchBlsReadings(
     return sources.map((source) => {
       const series = payload.Results?.series?.find((item) => item.seriesID === source.seriesId);
       const data = numericMonthlyData(series?.data);
-      const latest = data[0];
-      const value = transformedValue(source, data);
+      const resolved = resolveBlsValue(source, data);
 
-      if (!latest || value === null) {
+      if (!resolved) {
         return unavailableReading(source, "missing-observation", "BLS returned insufficient data for this calculation.", now);
       }
 
-      return createReading(source, value, observationDate(latest), now);
+      return createReading(source, resolved.value, observationDate(resolved.datum), now);
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "BLS request failed.";

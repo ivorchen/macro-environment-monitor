@@ -18,32 +18,40 @@ function numericObservations(observations: FredObservation[] | undefined) {
   });
 }
 
-function transformedValue(
+function resolveFredValue(
   source: IndicatorSourceDefinition,
   observations: FredObservation[],
-) {
+): { value: number; observation: FredObservation } | null {
   const latest = observations[0];
   if (!latest) return null;
 
   if (source.calculation === "period-change") {
     const previous = observations[1];
-    return previous ? Number(latest.value) - Number(previous.value) : null;
+    return previous ? { value: Number(latest.value) - Number(previous.value), observation: latest } : null;
   }
 
   if (source.calculation === "year-over-year-percent") {
-    const latestDate = new Date(`${latest.date}T00:00:00Z`);
-    const previousYear = observations.find((observation) => {
-      const observationDate = new Date(`${observation.date}T00:00:00Z`);
-      return (
-        observationDate.getUTCFullYear() === latestDate.getUTCFullYear() - 1 &&
-        observationDate.getUTCMonth() === latestDate.getUTCMonth()
-      );
-    });
-    if (!previousYear || Number(previousYear.value) === 0) return null;
-    return (Number(latest.value) / Number(previousYear.value) - 1) * 100;
+    for (const candidate of observations) {
+      const candidateDate = new Date(`${candidate.date}T00:00:00Z`);
+      const previousYear = observations.find((observation) => {
+        const observationDate = new Date(`${observation.date}T00:00:00Z`);
+        return (
+          observationDate.getUTCFullYear() === candidateDate.getUTCFullYear() - 1 &&
+          observationDate.getUTCMonth() === candidateDate.getUTCMonth() &&
+          Number(observation.value) !== 0
+        );
+      });
+      if (previousYear) {
+        return {
+          value: (Number(candidate.value) / Number(previousYear.value) - 1) * 100,
+          observation: candidate,
+        };
+      }
+    }
+    return null;
   }
 
-  return Number(latest.value);
+  return { value: Number(latest.value), observation: latest };
 }
 
 export async function fetchFredReadings(
@@ -75,7 +83,7 @@ export async function fetchFredReadings(
         url.searchParams.set("sort_order", "desc");
         url.searchParams.set(
           "limit",
-          source.calculation === "year-over-year-percent" ? "14" : "12",
+          source.calculation === "year-over-year-percent" ? "24" : "12",
         );
 
         const response = await fetcher(url, {
@@ -89,14 +97,13 @@ export async function fetchFredReadings(
         }
 
         const observations = numericObservations(payload.observations);
-        const latest = observations[0];
-        const value = transformedValue(source, observations);
+        const resolved = resolveFredValue(source, observations);
 
-        if (!latest || value === null) {
+        if (!resolved) {
           return unavailableReading(source, "missing-observation", "FRED returned insufficient numeric observations for this calculation.", now);
         }
 
-        return createReading(source, value, latest.date, now);
+        return createReading(source, resolved.value, resolved.observation.date, now);
       } catch (error) {
         return unavailableReading(
           source,

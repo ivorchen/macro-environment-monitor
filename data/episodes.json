@@ -1,0 +1,438 @@
+{
+  "episodes": [
+    {
+      "id": "dot-com",
+      "startDate": "2000-03-10",
+      "endDate": "2002-10-11",
+      "focusWeekEndDate": "2001-09-21",
+      "accentColor": "#f2c14e",
+      "label": {
+        "en": "2000–2002 Dot-Com Unwind",
+        "zh-CN": "2000–2002 互联网泡沫破裂",
+        "zh-TW": "2000–2002 網路泡沫破裂"
+      },
+      "shortLabel": {
+        "en": "2000 Dot-Com",
+        "zh-CN": "2000 科网泡沫",
+        "zh-TW": "2000 科網泡沫"
+      },
+      "summary": {
+        "en": "Tech valuation unwind, corporate capex bust, 2001 recession, and post-9/11 liquidity shock.",
+        "zh-CN": "科技股估值去泡沫、企业资本开支收缩、2001 年温和衰退及 9·11 流动性冲击。",
+        "zh-TW": "科技股估值去泡沫、企業資本支出收縮、2001 年衰退與 9·11 流動性衝擊。"
+      }
+    },
+    {
+      "id": "gfc-2008",
+      "startDate": "2007-10-05",
+      "endDate": "2009-03-13",
+      "focusWeekEndDate": "2008-10-17",
+      "accentColor": "#ff7777",
+      "label": {
+        "en": "2007–2009 Global Financial Crisis",
+        "zh-CN": "2007–2009 全球金融危机",
+        "zh-TW": "2007–2009 全球金融危機"
+      },
+      "shortLabel": {
+        "en": "2008 GFC",
+        "zh-CN": "2008 金融危机",
+        "zh-TW": "2008 金融危機"
+      },
+      "summary": {
+        "en": "Subprime contagion, Lehman collapse, severe HY spread blowout, and global bank deleveraging.",
+        "zh-CN": "次贷危机蔓延、雷曼兄弟倒闭、高收益债利差飙升与全球银行体系去杠杆。",
+        "zh-TW": "次貸危機蔓延、雷曼兄弟倒閉、高收益債利差飆升與全球銀行去槓桿。"
+      }
+    },
+    {
+      "id": "euro-2011",
+      "startDate": "2011-05-06",
+      "endDate": "2013-06-28",
+      "focusWeekEndDate": "2011-09-30",
+      "accentColor": "#e09f3e",
+      "label": {
+        "en": "2011–2013 Euro Debt & Taper Tantrum",
+        "zh-CN": "2011–2013 欧债危机与削减恐慌",
+        "zh-TW": "2011–2013 歐債危機與縮減恐慌"
+      },
+      "shortLabel": {
+        "en": "2011 Euro Crisis",
+        "zh-CN": "2011 欧债危机",
+        "zh-TW": "2011 歐債危機"
+      },
+      "summary": {
+        "en": "U.S. sovereign downgrade, Eurozone sovereign stress, followed by the 2013 Fed taper real-yield shock.",
+        "zh-CN": "美国主权信用降级与欧债危机叠加，随后迎来 2013 年美联储削减 QE 引发的实际利率冲击。",
+        "zh-TW": "美國主權信用降評與歐債危機交織，隨後迎來 2013 年聯準會縮減 QE 實質利率衝擊。"
+      }
+    },
+    {
+      "id": "vol-2018",
+      "startDate": "2018-01-26",
+      "endDate": "2018-12-28",
+      "focusWeekEndDate": "2018-12-21",
+      "accentColor": "#59bdd6",
+      "label": {
+        "en": "2018 Volmageddon & Fed QT",
+        "zh-CN": "2018 波动率冲击与缩表",
+        "zh-TW": "2018 波動率衝擊與縮表"
+      },
+      "shortLabel": {
+        "en": "2018 Vol/QT",
+        "zh-CN": "2018 缩表波动",
+        "zh-TW": "2018 縮表波動"
+      },
+      "summary": {
+        "en": "Short-volatility unwind in February followed by Q4 Fed autopilot QT tightening and growth scare.",
+        "zh-CN": "二月做空波动率策略踩踏平仓，四季度叠加美联储加息缩表与增长放缓担忧。",
+        "zh-TW": "二月放空波動率策略平倉踩踏，第四季疊加聯準會升息縮表與成長放緩憂慮。"
+      }
+    },
+    {
+      "id": "covid-2020",
+      "startDate": "2020-02-21",
+      "endDate": "2020-06-12",
+      "focusWeekEndDate": "2020-03-20",
+      "accentColor": "#ff7777",
+      "label": {
+        "en": "2020 COVID Liquidity Freeze",
+        "zh-CN": "2020 新冠流动性冲击",
+        "zh-TW": "2020 新冠流動性衝擊"
+      },
+      "shortLabel": {
+        "en": "2020 COVID",
+        "zh-CN": "2020 疫情冲击",
+        "zh-TW": "2020 疫情衝擊"
+      },
+      "summary": {
+        "en": "Sudden global economic halt, dash-for-cash VIX spike above 80, and unprecedented Fed & fiscal rescue.",
+        "zh-CN": "全球经济骤停、美元现金荒推动 VIX 飙破 80，随后美联储与财政政策史无前例托底。",
+        "zh-TW": "全球經濟驟停、現金荒推升 VIX 突破 80，隨後聯準會與財政政策史無前例救援。"
+      }
+    },
+    {
+      "id": "inflation-2022",
+      "startDate": "2022-01-07",
+      "endDate": "2023-10-27",
+      "focusWeekEndDate": "2022-06-17",
+      "accentColor": "#f2c14e",
+      "label": {
+        "en": "2022–2023 Inflation & Rate Shock",
+        "zh-CN": "2022–2023 通胀与紧缩冲击",
+        "zh-TW": "2022–2023 通膨與緊縮衝擊"
+      },
+      "shortLabel": {
+        "en": "2022 Inflation",
+        "zh-CN": "2022 通胀紧缩",
+        "zh-TW": "2022 通膨緊縮"
+      },
+      "summary": {
+        "en": "40-year-high CPI, aggressive 75 bps Fed hikes, deep 2s10s inversion, and 2023 regional bank stress.",
+        "zh-CN": "四十年高位通胀、美联储连续 75 基点加息、2s10s 深度倒挂及 2023 年区域银行风波。",
+        "zh-TW": "四十年高點通膨、聯準會連續 75 基點升息、2s10s 深度倒掛與 2023 年區域銀行風波。"
+      }
+    }
+  ],
+  "annotations": [
+    {
+      "id": "y2k-peak",
+      "startDate": "2000-01-01",
+      "endDate": "2000-08-31",
+      "headline": {
+        "en": "Late-cycle tightening meets peak dot-com speculation",
+        "zh-CN": "周期末段紧缩遇上互联网泡沫见顶",
+        "zh-TW": "週期末段緊縮遇上網路泡沫見頂"
+      },
+      "detail": {
+        "en": "The Fed hiked rates into inverted 2s10s yields while Nasdaq multiples peaked in March 2000. Early-2000 coverage omits DFII10, RSP/SPY, and KRE/SPY prior to their inception dates.",
+        "zh-CN": "美联储在 2s10s 倒挂背景下继续加息，纳斯达克估值于 2000 年 3 月见顶。早期年份在基准生效前显式保留 DFII10、RSP/SPY 与 KRE/SPY 的缺失项。",
+        "zh-TW": "聯準會在 2s10s 倒掛背景下持續升息，那斯達克估值於 2000 年 3 月見頂。早期年份於基準生效前明確保留 DFII10、RSP/SPY 與 KRE/SPY 缺口。"
+      }
+    },
+    {
+      "id": "dotcom-recession",
+      "startDate": "2000-09-01",
+      "endDate": "2001-11-30",
+      "headline": {
+        "en": "Capex contraction, 2001 recession, and post-9/11 rate cuts",
+        "zh-CN": "资本开支收缩、2001 年衰退与 9·11 后大幅降息",
+        "zh-TW": "資本支出收縮、2001 年衰退與 9·11 後大幅降息"
+      },
+      "detail": {
+        "en": "Industrial production turned negative YoY and HY credit spreads widened past 8% as corporate profits slumped. Aggressive Fed easing steepened the curve toward recovery.",
+        "zh-CN": "工业生产同比转负、企业盈利下滑推动高收益债利差突破 8%。美联储快速降息使收益率曲线重新陡峭化。",
+        "zh-TW": "工業生產年增率轉負、企業獲利下滑推升高收益債利差突破 8%。聯準會快速降息使殖利率曲線重新陡峭化。"
+      }
+    },
+    {
+      "id": "worldcom-trough",
+      "startDate": "2001-12-01",
+      "endDate": "2003-03-31",
+      "headline": {
+        "en": "Accounting scandals and Iraq war uncertainty test equity lows",
+        "zh-CN": "财务丑闻与地缘不确定性反复考验市场底部",
+        "zh-TW": "財報醜聞與地緣不確定性反覆考驗市場底部"
+      },
+      "detail": {
+        "en": "Despite steep yield curves and falling policy rates, WorldCom/Enron credit contagion and geopolitical risk kept VIX elevated and S&P 500 drawdowns near -45%.",
+        "zh-CN": "尽管收益率曲线陡峭且利率下行，世通与安然信用风波仍推升 VIX，标普 500 最大回撤接近 -45%。",
+        "zh-TW": "儘管殖利率曲線陡峭且利率下行，世界通訊與安隆信用風波仍推升 VIX，標普 500 回撤接近 -45%。"
+      }
+    },
+    {
+      "id": "post-iraq-expansion",
+      "startDate": "2003-04-01",
+      "endDate": "2006-06-30",
+      "headline": {
+        "en": "Broadening recovery and housing-led credit expansion",
+        "zh-CN": "广泛复苏与房地产信用周期扩张",
+        "zh-TW": "廣泛復甦與房地產信用週期擴張"
+      },
+      "detail": {
+        "en": "Equal-weight RSP and small-cap IWM led SPY while HY spreads compressed below 3% and NFCI stayed deeply accommodative. The Fed began its measured 25 bps tightening cycle in 2004.",
+        "zh-CN": "等权重 RSP 与小盘股 IWM 领跑 SPY，高收益债利差压低至 3% 以下，NFCI 维持宽松。美联储自 2004 年起逐步加息。",
+        "zh-TW": "等權重 RSP 與小型股 IWM 領漲 SPY，高收益債利差壓低至 3% 以下，NFCI 維持寬鬆。聯準會自 2004 年起漸進升息。"
+      }
+    },
+    {
+      "id": "late-cycle-2006",
+      "startDate": "2006-07-01",
+      "endDate": "2007-09-30",
+      "headline": {
+        "en": "Inverted curve and early subprime cracks beneath calm index highs",
+        "zh-CN": "曲线倒挂与指数高位下的次贷裂痕初现",
+        "zh-TW": "曲線倒掛與指數高檔下的次貸裂痕初現"
+      },
+      "detail": {
+        "en": "All 16 model inputs are active once KRE joins in mid-2006. The 2s10s curve inverted while BNP Paribas and quant volatility tremors emerged in August 2007.",
+        "zh-CN": "2006 年中 KRE 上线后全部 16 项输入齐备。2s10s 收益率曲线倒挂，2007 年 8 月法国巴黎银行基金冻结敲响警钟。",
+        "zh-TW": "2006 年中 KRE 納入後全部 16 項輸入齊備。2s10s 殖利率曲線倒掛，2007 年 8 月巴黎銀行基金凍結敲響警鐘。"
+      }
+    },
+    {
+      "id": "gfc-onset",
+      "startDate": "2007-10-01",
+      "endDate": "2008-08-31",
+      "headline": {
+        "en": "Bear Stearns rescue and deteriorating labor & bank breadth",
+        "zh-CN": "贝尔斯登危机救援与就业、银行股广度持续恶化",
+        "zh-TW": "貝爾斯登危機救援與就業、銀行股廣度持續惡化"
+      },
+      "detail": {
+        "en": "Payrolls turned negative in early 2008 as NFCI crossed into tightening territory and regional banks lagged SPY sharply ahead of the September systemic break.",
+        "zh-CN": "2008 年初非农就业转负，NFCI 转入收紧区间，区域银行股 KRE 在 9 月系统性危机前已显著跑输大盘。",
+        "zh-TW": "2008 年初非農就業轉負，NFCI 轉入緊縮區間，區域銀行股 KRE 在 9 月系統性危機前已大幅落後大盤。"
+      }
+    },
+    {
+      "id": "gfc-panic",
+      "startDate": "2008-09-01",
+      "endDate": "2009-04-30",
+      "headline": {
+        "en": "Systemic credit freeze and historic S&P 500 drawdown",
+        "zh-CN": "系统性信用冻结与历史级标普 500 回撤",
+        "zh-TW": "系統性信用凍結與歷史級標普 500 回撤"
+      },
+      "detail": {
+        "en": "Post-Lehman funding stress drove HY spreads past 18%, NFCI above +2.5, and VIX above 70. Nearly all macro pillars plunged into the Defensive zone before March 2009 stabilization.",
+        "zh-CN": "雷曼破产引爆融资冻结，高收益债利差飙破 18%、NFCI 升破 +2.5、VIX 突破 70，各支柱全面落入防御区间直至 2009 年 3 月企稳。",
+        "zh-TW": "雷曼破產引爆融資凍結，高收益債利差飆破 18%、NFCI 升破 +2.5、VIX 突破 70，各支柱全面落入防禦區間直至 2009 年 3 月止穩。"
+      }
+    },
+    {
+      "id": "qe-recovery-2009",
+      "startDate": "2009-05-01",
+      "endDate": "2011-04-30",
+      "headline": {
+        "en": "ZIRP, QE1/QE2 liquidity impulse, and V-shaped profit rebound",
+        "zh-CN": "零利率与 QE1/QE2 流动性脉冲驱动盈利反弹",
+        "zh-TW": "零利率與 QE1/QE2 流動性脈衝驅動獲利反彈"
+      },
+      "detail": {
+        "en": "Steep 2s10s curves, collapsing HY spreads, and surging cyclical/small-cap breadth lifted the composite regime back into Supportive even as unemployment remained elevated.",
+        "zh-CN": "陡峭的 2s10s 曲线、快速收敛的信用利差与周期/小盘股反弹推动综合评分重返支持风险区间。",
+        "zh-TW": "陡峭的 2s10s 曲線、快速收斂的信用利差與週期/小型股反彈推動綜合評分重返支持風險區間。"
+      }
+    },
+    {
+      "id": "euro-downgrade-2011",
+      "startDate": "2011-05-01",
+      "endDate": "2012-06-30",
+      "headline": {
+        "en": "U.S. debt ceiling downgrade and Eurozone sovereign contagion",
+        "zh-CN": "美国主权评级下调与欧债主权信用冲击",
+        "zh-TW": "美國主權評等下調與歐債主權信用衝擊"
+      },
+      "detail": {
+        "en": "S&P's August 2011 U.S. downgrade and European bank funding fears pushed VIX above 40 and HY spreads over 8% before Operation Twist and ECB OMT calmed credit.",
+        "zh-CN": "2011 年 8 月美债降级与欧洲银行融资担忧推升 VIX 破 40、高收益债利差超 8%，直至扭曲操作与欧央行 OMT 稳住市场。",
+        "zh-TW": "2011 年 8 月美債降評與歐洲銀行融資擔憂推升 VIX 破 40、高收益債利差逾 8%，直至扭轉操作與歐央行 OMT 穩住市場。"
+      }
+    },
+    {
+      "id": "taper-cycle-2013",
+      "startDate": "2012-07-01",
+      "endDate": "2015-05-31",
+      "headline": {
+        "en": "QE3 expansion, 2013 taper tantrum, and broad risk-on grind",
+        "zh-CN": "QE3 扩张、2013 年削减恐慌与稳健风险偏好周期",
+        "zh-TW": "QE3 擴張、2013 年縮減恐慌與穩健風險偏好週期"
+      },
+      "detail": {
+        "en": "10Y real yields jumped +140 bps during mid-2013 taper talk, temporarily pressuring the Rates pillar while labor, liquidity, and equity breadth stayed constructive.",
+        "zh-CN": "2013 年中美联储讨论缩减 QE 导致 10 年期实际利率急升约 140 基点，利率支柱短暂承压，但就业、流动性与广度依然健康。",
+        "zh-TW": "2013 年中聯準會討論縮減 QE 導致 10 年期實質利率急升約 140 基點，利率支柱短暫承壓，但就業、流動性與廣度依然健康。"
+      }
+    },
+    {
+      "id": "oil-industrial-2015",
+      "startDate": "2015-06-01",
+      "endDate": "2016-06-30",
+      "headline": {
+        "en": "Commodity bust, industrial recession, and China FX volatility",
+        "zh-CN": "大宗商品暴跌、制造业放缓与人民币汇改波动",
+        "zh-TW": "大宗商品暴跌、製造業放緩與匯率波動"
+      },
+      "detail": {
+        "en": "WTI crude collapse pushed energy-heavy HY spreads above 8% and turned INDPRO YoY negative, pulling the composite score into Cautious without triggering a broad labor recession.",
+        "zh-CN": "原油暴跌拖累能源高收益债利差升破 8% 且 INDPRO 同比转负，模型评分走弱至谨慎区间，但就业并未陷入全面衰退。",
+        "zh-TW": "原油暴跌拖累能源高收益債利差升破 8% 且 INDPRO 年增率轉負，模型評分走弱至謹慎區間，但就業並未陷入全面衰退。"
+      }
+    },
+    {
+      "id": "global-reflation-2017",
+      "startDate": "2016-07-01",
+      "endDate": "2018-01-19",
+      "headline": {
+        "en": "Synchronized global reflation and historic low-volatility regime",
+        "zh-CN": "全球同步再通胀与历史级低波动顺风周期",
+        "zh-TW": "全球同步再通膨與歷史級低波動順風週期"
+      },
+      "detail": {
+        "en": "VIX hovered near 10–12 while industrial production, corporate profits, NFCI, and tight credit spreads aligned for one of the highest-scoring risk-on stretches in the archive.",
+        "zh-CN": "VIX 长期运行于 10–12 区间，工业生产、企业利润、NFCI 与信用利差共振，形成档案库中最高分的支持风险阶段之一。",
+        "zh-TW": "VIX 長期運行於 10–12 區間，工業生產、企業獲利、NFCI 與信用利差共振，形成檔案庫中最高分的支持風險階段之一。"
+      }
+    },
+    {
+      "id": "vol-qt-2018",
+      "startDate": "2018-01-20",
+      "endDate": "2019-01-15",
+      "headline": {
+        "en": "Volmageddon shock and Q4 2018 Fed QT tightening selloff",
+        "zh-CN": "2018 波动率崩盘与四季度美联储紧缩抛售",
+        "zh-TW": "2018 波動率崩盤與第四季聯準會緊縮拋售"
+      },
+      "detail": {
+        "en": "After February's XIV blowup, Q4 Fed balance-sheet runoff and rate hikes pushed S&P 500 near a -20% drawdown and widened HY spreads until Powell's January 2019 pivot.",
+        "zh-CN": "经历二月做空波动率产品爆仓后，四季度加息缩表推动标普 500 逼近 -20% 回撤，直至 2019 年 1 月鲍威尔转鸽。",
+        "zh-TW": "經歷二月放空波動率產品爆倉後，第四季升息縮表推動標普 500 逼近 -20% 回撤，直至 2019 年 1 月鮑威爾轉鴿。"
+      }
+    },
+    {
+      "id": "midcycle-2019",
+      "startDate": "2019-01-16",
+      "endDate": "2020-02-14",
+      "headline": {
+        "en": "Insurance rate cuts and repo liquidity injection extend the cycle",
+        "zh-CN": "预防式降息与回购流动性注入延续扩张周期",
+        "zh-TW": "預防式降息與回購流動性注入延續擴張週期"
+      },
+      "detail": {
+        "en": "Brief 2s10s inversion in August 2019 and September repo stress gave way to three Fed insurance cuts and T-bill purchases, lifting risk appetite into early 2020.",
+        "zh-CN": "2019 年 8 月短暂曲线倒挂与 9 月回购利率飙升后，美联储连续三次预防式降息并重启扩表，风险偏好回升至 2020 年初。",
+        "zh-TW": "2019 年 8 月短暫曲線倒掛與 9 月回購利率飆升後，聯準會連續三次預防式降息並重啟擴表，風險偏好回升至 2020 年初。"
+      }
+    },
+    {
+      "id": "covid-crash-2020",
+      "startDate": "2020-02-15",
+      "endDate": "2020-05-29",
+      "headline": {
+        "en": "Pandemic lockdown, dash-for-cash freeze, and unlimited Fed backstop",
+        "zh-CN": "疫情封锁、美元流动性枯竭与美联储无限量托底",
+        "zh-TW": "疫情封鎖、美元流動性枯竭與聯準會無限量托底"
+      },
+      "detail": {
+        "en": "S&P 500 fell ~34% in 23 trading days while VIX hit 82 and HY spreads crossed 10%. Note monthly labor and INDPRO series reflect conservative publication lags during the initial March shock.",
+        "zh-CN": "标普 500 在 23 个交易日内急跌约 34%，VIX 触及 82、高收益债利差突破 10%。月度就业与工业指标按保守发布滞后规则体现真实信息时点。",
+        "zh-TW": "標普 500 在 23 個交易日內急跌約 34%，VIX 觸及 82、高收益債利差突破 10%。月度就業與工業指標依保守發布滯後規則反映真實資訊時點。"
+      }
+    },
+    {
+      "id": "stimulus-boom-2021",
+      "startDate": "2020-06-01",
+      "endDate": "2021-12-31",
+      "headline": {
+        "en": "Zero rates, fiscal stimulus, and broad earnings & breadth surge",
+        "zh-CN": "零利率、财政刺激与盈利及市场广度全面爆发",
+        "zh-TW": "零利率、財政刺激與獲利及市場廣度全面爆發"
+      },
+      "detail": {
+        "en": "Negative real yields, reopening industrial/profit rebounds, and ultra-easy NFCI kept the regime firmly Supportive/Euphoric even as core CPI began accelerating in mid-2021.",
+        "zh-CN": "负实际利率、重启后的盈利与工业高增长及宽松 NFCI 使模型维持支持/亢奋状态，同时核心 CPI 自 2021 年中开始显著抬头。",
+        "zh-TW": "負實質利率、重啟後的獲利與工業高成長及寬鬆 NFCI 使模型維持支持/亢奮狀態，同時核心 CPI 自 2021 年中開始顯著抬頭。"
+      }
+    },
+    {
+      "id": "inflation-bear-2022",
+      "startDate": "2022-01-01",
+      "endDate": "2022-12-31",
+      "headline": {
+        "en": "Sticky 6%+ core inflation forces rapid hikes and real-yield repricing",
+        "zh-CN": "高企核心通胀迫使美联储激进加息与实际利率重定价",
+        "zh-TW": "高企核心通膨迫使聯準會激進升息與實質利率重定價"
+      },
+      "detail": {
+        "en": "10Y real yields surged nearly +270 bps from negative territory into +1.6% while 2s10s inverted deeply. Inflation and Rates dragged the regime into Defensive/Cautious despite resilient payrolls.",
+        "zh-CN": "10 年期实际利率由负转正飙升近 270 基点，2s10s 深度倒挂；尽管就业仍具韧性，通胀与利率支柱把综合评分拉入防禦/谨慎区间。",
+        "zh-TW": "10 年期實質利率由負轉正飆升近 270 基點，2s10s 深度倒掛；儘管就業仍具韌性，通膨與利率支柱將綜合評分拉入防禦/謹慎區間。"
+      }
+    },
+    {
+      "id": "svb-ai-2023",
+      "startDate": "2023-01-01",
+      "endDate": "2023-11-15",
+      "headline": {
+        "en": "Regional bank stress vs. mega-cap AI narrow leadership",
+        "zh-CN": "区域银行危机冲击与超大盘 AI 窄幅领涨分化",
+        "zh-TW": "區域銀行危機衝擊與超大盤 AI 窄幅領漲分化"
+      },
+      "detail": {
+        "en": "Silicon Valley Bank failure crushed KRE/SPY in March 2023 while mega-cap tech carried SPY, producing weak equal-weight breadth alongside 5%+ policy rates.",
+        "zh-CN": "2023 年 3 月硅谷银行倒闭重创 KRE/SPY，而超大盘科技股支撑标普 500，形成高利率与窄广度并存的分化格局。",
+        "zh-TW": "2023 年 3 月矽谷銀行倒閉重創 KRE/SPY，而超大盤科技股支撐標普 500，形成高利率與窄廣度並存的分化格局。"
+      }
+    },
+    {
+      "id": "soft-landing-2024",
+      "startDate": "2023-11-16",
+      "endDate": "2025-01-31",
+      "headline": {
+        "en": "Disinflation, Fed easing pivot, and calm credit spreads",
+        "zh-CN": "去通胀推进、美联储开启降息周期与信用利差平稳",
+        "zh-TW": "去通膨推進、聯準會開啟降息週期與信用利差平穩"
+      },
+      "detail": {
+        "en": "Core inflation cooled toward 3%, HY spreads hovered near cycle tights below 3.5%, and the Fed began cutting in September 2024 while the 2s10s curve un-inverted.",
+        "zh-CN": "核心通胀回落至 3% 附近，高收益债利差维持在 3.5% 以下低位，美联储于 2024 年 9 月启动降息并推动 2s10s 结束倒挂。",
+        "zh-TW": "核心通膨回落至 3% 附近，高收益債利差維持在 3.5% 以下低位，聯準會於 2024 年 9 月啟動降息並推動 2s10s 結束倒掛。"
+      }
+    },
+    {
+      "id": "recent-2025-2026",
+      "startDate": "2025-02-01",
+      "endDate": "2027-12-31",
+      "headline": {
+        "en": "Late-cycle regime: tariff & growth cross-currents vs. credit stability",
+        "zh-CN": "后周期宏观格局：政策与增长扰动交织下的信用韧性",
+        "zh-TW": "後週期宏觀格局：政策與成長擾動交織下的信用韌性"
+      },
+      "detail": {
+        "en": "Recent weekly snapshots evaluate all 16 macro-risk-v2-alpha inputs across liquidity, curve/real yields, disinflation progress, credit spreads, and cross-market breadth.",
+        "zh-CN": "近期周度快照完整覆盖 macro-risk-v2-alpha 的 16 项输入，同步跟踪流动性、实际利率、通胀粘性、信用利差与市场广度。",
+        "zh-TW": "近期週度快照完整覆蓋 macro-risk-v2-alpha 的 16 項輸入，同步追蹤流動性、實質利率、通膨黏性、信用利差與市場廣度。"
+      }
+    }
+  ]
+}

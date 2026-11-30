@@ -6,6 +6,7 @@ import { AlertTriangle, ExternalLink, LoaderCircle, Search } from "lucide-react"
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { GallerySelect } from "@/components/ui/gallery-select";
 import { Input } from "@/components/ui/input";
 import type {
   NormalizedSenateTransaction,
@@ -110,21 +111,29 @@ export function SenateTradesPanel() {
   const transactionTypes = [...new Set((payload?.transactions ?? []).map((transaction) => transaction.transactionType))];
 
   return (
-    <div className="mx-auto max-w-[1500px] px-4 py-8 sm:px-7 lg:px-12 lg:py-10">
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div className="space-y-4">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="mb-2 text-[10px] font-extrabold tracking-[0.2em] text-[#6f7d78]">{t("senate.eyebrow").toUpperCase()}</p>
-          <h2 className="font-display text-4xl tracking-[-0.04em] sm:text-5xl">{t("senate.title")}</h2>
-          <p className="mt-3 max-w-3xl text-sm leading-6 text-[#66746e]">
+          <p className="tm-mono mb-2 inline-flex items-center gap-2 text-[10.5px] font-medium uppercase tracking-[0.12em] text-[var(--tm-ink-muted)]">
+            <span className="eyebrow-dot" aria-hidden="true" />
+            {t("senate.eyebrow")}
+          </p>
+          <h2 className="font-display text-3xl font-semibold tracking-[-0.032em] text-[var(--tm-ink)] sm:text-4xl">{t("senate.title")}</h2>
+          <p className="mt-3 max-w-3xl text-[14px] leading-relaxed text-[var(--tm-ink-secondary)]">
             {t("senate.description")}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-full border border-[#d4d9d3] bg-[#fbfaf6] p-1" aria-label={t("senate.window")}>
+          <div className="flex rounded-full border border-[var(--tm-border)] bg-[var(--tm-mat)] p-1" aria-label={t("senate.window")}>
             {SENATE_WINDOWS.map((option) => (
               <button
                 key={option}
-                className={cn("rounded-full px-3 py-1.5 text-xs font-semibold text-[#68766f]", windowValue === option && "bg-[#175f47] text-white")}
+                className={cn(
+                  "tm-mono rounded-full border px-3 py-1 text-xs font-medium transition-all",
+                  windowValue === option
+                    ? "border-[var(--tm-border-strong)] bg-[var(--tm-pill-active)] text-[var(--tm-ink)] shadow-xs"
+                    : "border-transparent text-[var(--tm-ink-muted)] hover:text-[var(--tm-ink)]",
+                )}
                 onClick={() => {
                   setStatus("loading");
                   setWindowValue(option);
@@ -175,10 +184,10 @@ export function SenateTradesPanel() {
               { label: t("senate.medianLag"), value: payload.overview.medianDisclosureLagDays === null ? "—" : t("senate.daysValue", { count: payload.overview.medianDisclosureLagDays }), isRefresh: false },
               { label: t("senate.lastRefresh"), value: formatRefresh(payload.lastSuccessfulRefresh, intlLocale, t("senate.noRefresh")), isRefresh: true },
             ].map(({ label, value, isRefresh }) => (
-              <Card key={label} className="border-[#d9ddd7] bg-[#fbfaf6] shadow-none">
+              <Card key={label} className="rounded-2xl border-[#d9ddd7] bg-[#fbfaf6] shadow-none">
                 <CardContent className="p-4">
-                  <p className="text-[8px] font-extrabold tracking-[.14em] text-[#74817b]">{label.toUpperCase()}</p>
-                  <p className={cn("mt-2 font-display text-2xl", isRefresh && "font-sans text-sm font-semibold leading-5")}>{value}</p>
+                  <p className="tm-mono text-[10px] font-medium uppercase tracking-[0.1em] text-[#74817b]">{label}</p>
+                  <p className={cn("mt-2 font-display text-2xl font-semibold tracking-[-0.025em] text-[var(--tm-ink)]", isRefresh ? "font-sans text-sm font-semibold leading-5" : "tm-mono")}>{value}</p>
                 </CardContent>
               </Card>
             ))}
@@ -189,8 +198,11 @@ export function SenateTradesPanel() {
               <CardHeader>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="mb-2 text-[9px] font-extrabold tracking-[.18em] text-[#6f7d78]">{t("senate.partyHouseholds").toUpperCase()}</p>
-                    <CardTitle className="font-display text-3xl">{t("senate.bipartisan")}</CardTitle>
+                    <p className="tm-mono mb-2 inline-flex items-center gap-2 text-[10.5px] font-medium uppercase tracking-[0.12em] text-[#6f7d78]">
+                      <span className="eyebrow-dot" aria-hidden="true" />
+                      {t("senate.partyHouseholds")}
+                    </p>
+                    <CardTitle className="font-display text-2xl font-semibold tracking-[-0.03em] text-[var(--tm-ink)]">{t("senate.bipartisan")}</CardTitle>
                   </div>
                   <Badge variant="outline" className="border-[#d4d9d3]">{t("senate.transactionFrom", { date: formatDate(payload.windowStart, intlLocale, t("common.unavailable")) })}</Badge>
                 </div>
@@ -237,9 +249,9 @@ export function SenateTradesPanel() {
               </CardContent>
             </Card>
 
-            <Card className="border-[#c8d6a7] bg-[#dfeabf] shadow-none">
+            <Card className="rounded-2xl border-[#c8d6a7] bg-[#dfeabf] shadow-none">
               <CardHeader>
-                <CardTitle className="font-display text-3xl">{t("senate.popular")}</CardTitle>
+                <CardTitle className="font-display text-2xl font-semibold tracking-[-0.03em] text-[var(--tm-ink)]">{t("senate.popular")}</CardTitle>
                 <p className="text-xs leading-5 text-[#58705f]">{t("senate.popularHelp")}</p>
               </CardHeader>
               <CardContent className="space-y-5">
@@ -271,8 +283,11 @@ export function SenateTradesPanel() {
             <Card className="mt-4 border-[#9fb9ad] bg-[#edf2ec] shadow-none">
               <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
                 <div>
-                  <p className="mb-2 text-[9px] font-extrabold tracking-[.18em] text-[#62756b]">{t("senate.drilldown").toUpperCase()}</p>
-                  <CardTitle className="font-display text-3xl">{selectedTicker}</CardTitle>
+                  <p className="tm-mono mb-2 inline-flex items-center gap-2 text-[10.5px] font-medium uppercase tracking-[0.12em] text-[#62756b]">
+                    <span className="eyebrow-dot" aria-hidden="true" />
+                    {t("senate.drilldown")}
+                  </p>
+                  <CardTitle className="font-display text-2xl font-semibold tracking-[-0.03em] text-[var(--tm-ink)]">{selectedTicker}</CardTitle>
                   <p className="mt-1 text-xs text-[#64756d]">{t("senate.drilldownHelp")}</p>
                 </div>
                 <Button variant="ghost" size="sm" onClick={() => setSelectedTicker(null)}>{t("common.close")}</Button>
@@ -293,7 +308,7 @@ export function SenateTradesPanel() {
           <Card className="mt-4 border-[#d9ddd7] bg-[#fbfaf6] shadow-none">
             <CardHeader>
               <div className="flex flex-wrap items-end justify-between gap-3">
-                <div><p className="mb-2 text-[9px] font-extrabold tracking-[.18em] text-[#6f7d78]">{t("senate.auditRecords").toUpperCase()}</p><CardTitle className="font-display text-3xl">{t("senate.recent")}</CardTitle></div>
+                <div><p className="tm-mono mb-2 inline-flex items-center gap-2 text-[10.5px] font-medium uppercase tracking-[0.12em] text-[#6f7d78]"><span className="eyebrow-dot" aria-hidden="true" />{t("senate.auditRecords")}</p><CardTitle className="font-display text-2xl font-semibold tracking-[-0.03em] text-[var(--tm-ink)]">{t("senate.recent")}</CardTitle></div>
                 <Badge variant="outline">{t("senate.shown", { count: filteredTransactions.length })}</Badge>
               </div>
             </CardHeader>
@@ -301,21 +316,35 @@ export function SenateTradesPanel() {
               <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
                 <label className="relative lg:col-span-2">
                   <span className="sr-only">{t("senate.filterTicker")}</span>
-                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#83908a]" />
-                  <Input className="pl-9" value={tickerQuery} onChange={(event) => setTickerQuery(event.target.value)} placeholder={t("senate.ticker")} />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--tm-ink-muted)]" />
+                  <Input
+                    className="h-9 rounded-xl border-[var(--tm-border-strong)] bg-[var(--tm-elevated)] pl-9 text-xs text-[var(--tm-ink)] shadow-none placeholder:text-[var(--tm-ink-muted)] focus-visible:ring-[var(--tm-accent)]/35"
+                    value={tickerQuery}
+                    onChange={(event) => setTickerQuery(event.target.value)}
+                    placeholder={t("senate.ticker")}
+                  />
                 </label>
                 {[
                   { label: t("senate.party"), value: party, setValue: setParty, options: parties },
                   { label: t("senate.owner"), value: owner, setValue: setOwner, options: owners },
                   { label: t("senate.transaction"), value: transactionType, setValue: setTransactionType, options: transactionTypes },
                 ].map((filter) => (
-                  <label key={filter.label}>
+                  <div key={filter.label}>
                     <span className="sr-only">{filter.label}</span>
-                    <select className="h-10 w-full rounded-md border border-[#d5dad5] bg-white/55 px-3 text-xs" value={filter.value} onChange={(event) => filter.setValue(event.target.value)}>
-                      <option value="all">{t("senate.allValues", { label: filter.label.toLowerCase() })}</option>
-                      {filter.options.map((option) => <option key={option} value={option}>{option}</option>)}
-                    </select>
-                  </label>
+                    <GallerySelect
+                      variant="field"
+                      align="start"
+                      label={filter.label}
+                      value={filter.value}
+                      onValueChange={filter.setValue}
+                      highlighted={filter.value !== "all"}
+                      options={[
+                        { value: "all", label: t("senate.allValues", { label: filter.label.toLowerCase() }) },
+                        ...filter.options.map((option) => ({ value: option, label: option })),
+                      ]}
+                      contentClassName="min-w-[200px]"
+                    />
+                  </div>
                 ))}
               </div>
               <div className="overflow-x-auto">

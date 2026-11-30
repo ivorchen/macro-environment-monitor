@@ -1,4 +1,4 @@
-export const endpoints = ['risk-score', 'market-snapshot', 'sectors', 'market-news', 'market-insight', 'economic-calendar', 'senate-trades', 'indicators', 'financial-conditions/nfci'];
+export const endpoints = ['risk-score', 'market-snapshot', 'sectors', 'market-news', 'market-insight', 'economic-calendar', 'senate-trades', 'indicators', 'financial-conditions/nfci', 'fund-flows', 'flow-breadth', 'release-revisions'];
 export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const short = (value, max = 150) => { const chars = Array.from(String(value ?? '')); return chars.length > max ? chars.slice(0, max - 1).join('') + '…' : chars.join(''); };
 const names = {liquidity:'流动性',rates:'利率',inflation:'通胀',labor:'就业',credit:'信用',breadth:'市场广度',growth:'增长（工业生产代理）',earnings:'盈利（已公布利润代理）',positioning:'仓位（VIX情绪代理）'};

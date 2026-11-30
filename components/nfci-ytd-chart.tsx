@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Activity, ExternalLink, LoaderCircle, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Activity, Calendar, ExternalLink, LoaderCircle } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { GallerySelect } from "@/components/ui/gallery-select";
 import type { NfciPoint, NfciYtdResponse } from "@/lib/data/nfci";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
+import { cacheExpiresAt, useAutoRefresh } from "@/lib/use-auto-refresh";
 
 const CHART_WIDTH = 1000;
 const CHART_HEIGHT = 260;
@@ -55,27 +56,27 @@ export function NfciYtdChart() {
   const [year, setYear] = useState(currentYear);
   const [payload, setPayload] = useState<NfciYtdResponse | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
-  const [reloadToken, setReloadToken] = useState(0);
+
+  const load = useCallback(async (background = false) => {
+    try {
+      const response = await fetch(`/api/financial-conditions/nfci?year=${year}`, { cache: "no-store" });
+      if (!response.ok) throw new Error(`NFCI endpoint returned ${response.status}.`);
+      const nextPayload = (await response.json()) as NfciYtdResponse;
+      setPayload(nextPayload);
+      setStatus("ready");
+    } catch {
+      if (!background) setStatus("error");
+    }
+  }, [year]);
 
   useEffect(() => {
-    let active = true;
-    void fetch(`/api/financial-conditions/nfci?year=${year}`, { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`NFCI endpoint returned ${response.status}.`);
-        return response.json() as Promise<NfciYtdResponse>;
-      })
-      .then((nextPayload) => {
-        if (!active) return;
-        setPayload(nextPayload);
-        setStatus("ready");
-      })
-      .catch(() => {
-        if (active) setStatus("error");
-      });
-    return () => {
-      active = false;
-    };
-  }, [reloadToken, year]);
+    const timer = window.setTimeout(() => { void load(false); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
+
+  useAutoRefresh(() => void load(true), {
+    expiresAt: cacheExpiresAt(payload?.generatedAt),
+  });
 
   const geometry = useMemo(() => chartGeometry(payload?.points ?? []), [payload?.points]);
   const statistics = payload?.statistics;
@@ -85,44 +86,36 @@ export function NfciYtdChart() {
       <Card className="overflow-hidden border-[#d9ddd7] bg-[#fbfaf6] shadow-none">
         <CardHeader className="gap-4 border-b border-[#e0e3de] sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="mb-2 text-[9px] font-extrabold tracking-[0.2em] text-[#6f7d78]">
-              {t("nfci.eyebrow").toUpperCase()}
+            <p className="tm-mono mb-2 inline-flex items-center gap-2 text-[10.5px] font-medium uppercase tracking-[0.12em] text-[var(--tm-ink-muted)]">
+              <span className="eyebrow-dot" aria-hidden="true" />
+              {t("nfci.eyebrow")}
             </p>
-            <CardTitle id="nfci-title" className="font-display text-3xl font-medium">
+            <CardTitle id="nfci-title" className="font-display text-2xl font-semibold tracking-[-0.03em] text-[var(--tm-ink)]">
               {t("nfci.title")}
             </CardTitle>
-            <p className="mt-2 max-w-2xl text-xs leading-5 text-[#6f7d78]">
+            <p className="mt-2 max-w-2xl text-xs leading-5 text-[var(--tm-ink-secondary)]">
               {t("nfci.description")}
             </p>
           </div>
           <div className="flex items-center gap-2">
             <label className="sr-only" htmlFor="nfci-year">{t("nfci.year")}</label>
-            <select
+            <GallerySelect
               id="nfci-year"
-              value={year}
-              onChange={(event) => {
+              variant="pill"
+              mono
+              align="end"
+              label={t("nfci.year")}
+              value={String(year)}
+              onValueChange={(next) => {
                 setStatus("loading");
-                setYear(Number(event.target.value));
+                setYear(Number(next));
               }}
-              className="h-9 rounded-full border border-[#d4d9d3] bg-white/60 px-3 text-xs"
-            >
-              {Array.from({ length: 6 }, (_, index) => currentYear - index).map((option) => (
-                <option key={option} value={option}>{option}</option>
-              ))}
-            </select>
-            <Button
-              variant="outline"
-              size="sm"
-              className="rounded-full"
-              onClick={() => {
-                setStatus("loading");
-                setReloadToken((value) => value + 1);
-              }}
-              aria-label={t("nfci.refresh")}
-            >
-              <RefreshCw className={cn("size-3.5", status === "loading" && "animate-spin")} />
-              {t("common.refresh")}
-            </Button>
+              icon={<Calendar className="size-3.5 shrink-0 text-[var(--tm-ink-muted)]" aria-hidden="true" />}
+              options={Array.from({ length: 6 }, (_, index) => {
+                const option = String(currentYear - index);
+                return { value: option, label: option };
+              })}
+            />
           </div>
         </CardHeader>
         <CardContent className="p-4 sm:p-6">
@@ -178,19 +171,19 @@ export function NfciYtdChart() {
                   role="img"
                   aria-label={t("nfci.aria", { year: payload.year })}
                 >
-                  <line x1={PADDING.left} x2={CHART_WIDTH - PADDING.right} y1={geometry.zeroY} y2={geometry.zeroY} stroke="#9da8a2" strokeDasharray="7 6" />
-                  <text x={PADDING.left - 8} y={geometry.zeroY + 3} textAnchor="end" fontSize="10" fill="#708079">0</text>
-                  <text x={PADDING.left - 8} y={PADDING.top + 4} textAnchor="end" fontSize="10" fill="#708079">{geometry.yMax.toFixed(2)}</text>
-                  <text x={PADDING.left - 8} y={CHART_HEIGHT - PADDING.bottom} textAnchor="end" fontSize="10" fill="#708079">{geometry.yMin.toFixed(2)}</text>
-                  <path d={geometry.path} fill="none" stroke="#175f47" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+                  <line x1={PADDING.left} x2={CHART_WIDTH - PADDING.right} y1={geometry.zeroY} y2={geometry.zeroY} stroke="var(--tm-border-strong)" strokeDasharray="7 6" />
+                  <text x={PADDING.left - 8} y={geometry.zeroY + 3} textAnchor="end" fontSize="10" className="tm-mono" fill="var(--tm-ink-muted)">0</text>
+                  <text x={PADDING.left - 8} y={PADDING.top + 4} textAnchor="end" fontSize="10" className="tm-mono" fill="var(--tm-ink-muted)">{geometry.yMax.toFixed(2)}</text>
+                  <text x={PADDING.left - 8} y={CHART_HEIGHT - PADDING.bottom} textAnchor="end" fontSize="10" className="tm-mono" fill="var(--tm-ink-muted)">{geometry.yMin.toFixed(2)}</text>
+                  <path d={geometry.path} fill="none" stroke="var(--tm-accent)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
                   {payload.points.map((point, index) => (
                     <circle
                       key={point.date}
                       cx={geometry.x(index)}
                       cy={geometry.y(point.value)}
                       r={index === payload.points.length - 1 ? 5 : 3}
-                      fill={point.value > 0 ? "#a85448" : "#175f47"}
-                      stroke="#fbfaf6"
+                      fill={point.value > 0 ? "var(--tm-danger)" : "var(--tm-positive)"}
+                      stroke="var(--tm-surface)"
                       strokeWidth="2"
                       tabIndex={0}
                       aria-label={`${shortDate(point.date, intlLocale)}: NFCI ${point.value.toFixed(3)}, Federal Reserve Bank of St. Louis`}
@@ -198,8 +191,8 @@ export function NfciYtdChart() {
                       <title>{`${shortDate(point.date, intlLocale)} · ${point.value.toFixed(3)} · FRED`}</title>
                     </circle>
                   ))}
-                  <text x={PADDING.left} y={CHART_HEIGHT - 8} fontSize="10" fill="#708079">{shortDate(payload.points[0].date, intlLocale)}</text>
-                  <text x={CHART_WIDTH - PADDING.right} y={CHART_HEIGHT - 8} textAnchor="end" fontSize="10" fill="#708079">{shortDate(statistics.latest.date, intlLocale)}</text>
+                  <text x={PADDING.left} y={CHART_HEIGHT - 8} fontSize="10" className="tm-mono" fill="var(--tm-ink-muted)">{shortDate(payload.points[0].date, intlLocale)}</text>
+                  <text x={CHART_WIDTH - PADDING.right} y={CHART_HEIGHT - 8} textAnchor="end" fontSize="10" className="tm-mono" fill="var(--tm-ink-muted)">{shortDate(statistics.latest.date, intlLocale)}</text>
                 </svg>
               </div>
 

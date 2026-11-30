@@ -3,10 +3,15 @@ import { NextResponse } from "next/server";
 import { createRedisIndicatorCache } from "@/lib/data/redis-cache";
 import { loadIndicatorReadings } from "@/lib/data/load-readings";
 import { loadNfciYtd } from "@/lib/data/nfci";
-import { calculateRiskScore } from "@/lib/risk-score";
+import { calculateRiskScore, type WeeklyRiskBaseline } from "@/lib/risk-score";
+import { loadTimeMachineHistory } from "@/lib/time-machine/history-server";
+import { isoWeekKey, priorIsoWeekKey, selectPriorWeekBaseline } from "@/lib/weekly-baseline";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const WEEKLY_SNAPSHOT_TTL_SECONDS = 30 * 24 * 60 * 60;
+const weeklyKey = (week: string) => `risk-score:weekly:v1:${week}`;
 
 export async function GET() {
   const now = new Date();
@@ -24,10 +29,37 @@ export async function GET() {
   ]);
   const payload = calculateRiskScore({ readings: indicators.readings, nfci, generatedAt: now.toISOString() });
 
-  return NextResponse.json(payload, {
-    headers: {
-      "Cache-Control": "public, s-maxage=900, stale-while-revalidate=1800",
-      "X-Methodology-Version": payload.methodologyVersion,
+  let weeklyBaseline: WeeklyRiskBaseline | undefined;
+  try {
+    if (cache && payload.score !== null) {
+      await cache.set<WeeklyRiskBaseline>(
+        weeklyKey(isoWeekKey(now)),
+        {
+          weekEndDate: now.toISOString().slice(0, 10),
+          score: payload.score,
+          pillars: Object.fromEntries(payload.components.map((item) => [item.id, item.score])),
+        },
+        WEEKLY_SNAPSHOT_TTL_SECONDS,
+      );
+    }
+    const stored = cache ? await cache.get<WeeklyRiskBaseline>(weeklyKey(priorIsoWeekKey(now))) : null;
+    if (stored) {
+      weeklyBaseline = stored;
+    } else {
+      const history = await loadTimeMachineHistory();
+      weeklyBaseline = selectPriorWeekBaseline(history.dataset.snapshots, now);
+    }
+  } catch {
+    weeklyBaseline = undefined;
+  }
+
+  return NextResponse.json(
+    { ...payload, ...(weeklyBaseline ? { weeklyBaseline } : {}) },
+    {
+      headers: {
+        "Cache-Control": "public, s-maxage=900, stale-while-revalidate=1800",
+        "X-Methodology-Version": payload.methodologyVersion,
+      },
     },
-  });
+  );
 }

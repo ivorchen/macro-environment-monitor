@@ -2,18 +2,17 @@ name: macro-environment-monitor
 
 services:
   app:
-    profiles: [full-stack]
     build:
       context: .
       dockerfile: Dockerfile
       args:
-        APP_URL: ${APP_URL:?Set APP_URL to the public production origin}
+        APP_URL: ${APP_URL:-http://localhost:3000}
     env_file:
       - path: .env.local
         required: false
     environment:
       NODE_ENV: production
-      APP_URL: ${APP_URL:?Set APP_URL to the public production origin}
+      APP_URL: ${APP_URL:-http://localhost:3000}
       REDIS_URL: redis://redis:6379
       REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:-macro-monitor}
     ports:

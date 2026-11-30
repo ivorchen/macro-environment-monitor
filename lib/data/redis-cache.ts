@@ -5,6 +5,8 @@ import { createClient } from "redis";
 import type { DailyInsightStore, IndicatorDataCache, RequestGate } from "./cache";
 
 type IndicatorRedisClient = {
+  isOpen: boolean;
+  isReady: boolean;
   get(key: string): Promise<string | null>;
   set(
     key: string,
@@ -15,30 +17,58 @@ type IndicatorRedisClient = {
   expire(key: string, seconds: number): Promise<number>;
 };
 
+type RedisConnectionHandle = {
+  url: string;
+  client: IndicatorRedisClient;
+  promise: Promise<IndicatorRedisClient>;
+};
+
 const globalForRedis = globalThis as typeof globalThis & {
-  macroMonitorRedisClient?: Promise<IndicatorRedisClient>;
+  macroMonitorRedisConnection?: RedisConnectionHandle;
 };
 
 function redisClient(redisUrl: string) {
-  if (!globalForRedis.macroMonitorRedisClient) {
-    const client = createClient({
-      url: redisUrl,
-      socket: {
-        connectTimeout: 2_000,
-        reconnectStrategy: false,
-      },
-    });
-    client.on("error", () => {
-      // Cache failures are handled as misses so the source pipeline remains available.
-    });
-    globalForRedis.macroMonitorRedisClient = client.connect()
-      .then(() => client as IndicatorRedisClient)
-      .catch((error) => {
-        globalForRedis.macroMonitorRedisClient = undefined;
-        throw error;
-      });
+  const current = globalForRedis.macroMonitorRedisConnection;
+  if (current && current.url === redisUrl && current.client.isOpen) {
+    return current.promise;
   }
-  return globalForRedis.macroMonitorRedisClient;
+
+  const rawClient = createClient({
+    url: redisUrl,
+    socket: {
+      connectTimeout: 2_000,
+      reconnectStrategy: (retries) => (retries > 3 ? false : Math.min(retries * 200, 1_000)),
+    },
+  });
+  const client = rawClient as unknown as IndicatorRedisClient;
+
+  const handle: RedisConnectionHandle = {
+    url: redisUrl,
+    client,
+    promise: Promise.resolve(client),
+  };
+
+  const clearIfCurrent = () => {
+    if (globalForRedis.macroMonitorRedisConnection === handle) {
+      globalForRedis.macroMonitorRedisConnection = undefined;
+    }
+  };
+
+  rawClient.on("end", clearIfCurrent);
+  rawClient.on("error", () => {
+    if (!client.isOpen) clearIfCurrent();
+  });
+
+  handle.promise = rawClient
+    .connect()
+    .then(() => client)
+    .catch((error) => {
+      clearIfCurrent();
+      throw error;
+    });
+
+  globalForRedis.macroMonitorRedisConnection = handle;
+  return handle.promise;
 }
 
 export function createRedisIndicatorCache(
@@ -79,13 +109,21 @@ export function createRedisDailyInsightStore(
   return {
     backend: "redis",
     async get<T>(cacheKey: string) {
-      const value = await (await redisClient(redisUrl)).get(key(cacheKey));
-      return value ? JSON.parse(value) as T : null;
+      try {
+        const value = await (await redisClient(redisUrl)).get(key(cacheKey));
+        return value ? JSON.parse(value) as T : null;
+      } catch {
+        return null;
+      }
     },
     async set<T>(cacheKey: string, value: T, ttlSeconds: number) {
-      await (await redisClient(redisUrl)).set(key(cacheKey), JSON.stringify(value), {
-        EX: ttlSeconds,
-      });
+      try {
+        await (await redisClient(redisUrl)).set(key(cacheKey), JSON.stringify(value), {
+          EX: ttlSeconds,
+        });
+      } catch {
+        // Allow callers to return newly generated content if Redis restarts mid-request.
+      }
     },
   };
 }

@@ -10,9 +10,14 @@ type RawMarket = {
 
 type RawEvent = {
   slug?: unknown;
+  title?: unknown;
+  endDate?: unknown;
   updatedAt?: unknown;
   markets?: unknown;
 };
+
+const AUTO_NEXT_FED_DECISION = "auto:next-fed-decision";
+const FED_DECISION_TITLE_PATTERN = /^Fed Decision in ([A-Za-z]+)\??$/i;
 
 type Direction = "cut" | "hold" | "hike";
 
@@ -58,10 +63,17 @@ export async function fetchPolymarketReading(
 ): Promise<IndicatorReading> {
   const now = options.now ?? new Date();
   const fetcher = options.fetcher ?? fetch;
+  const isAutoNextFed = source.seriesId === AUTO_NEXT_FED_DECISION;
 
   try {
     const url = new URL("https://gamma-api.polymarket.com/events");
-    url.searchParams.set("slug", source.seriesId ?? "");
+    if (isAutoNextFed) {
+      url.searchParams.set("closed", "false");
+      url.searchParams.set("limit", "100");
+      url.searchParams.set("tag_slug", "fed-rates");
+    } else {
+      url.searchParams.set("slug", source.seriesId ?? "");
+    }
     const response = await fetcher(url, {
       headers: { Accept: "application/json" },
       signal: AbortSignal.timeout(8_000),
@@ -69,8 +81,46 @@ export async function fetchPolymarketReading(
     if (!response.ok) throw new Error(`Polymarket Gamma API returned ${response.status}.`);
 
     const payload = await response.json() as unknown;
-    const event = Array.isArray(payload) ? payload[0] as RawEvent | undefined : undefined;
-    if (!event || event.slug !== source.seriesId || !Array.isArray(event.markets)) {
+    const events = Array.isArray(payload) ? (payload as RawEvent[]) : [];
+    let event: RawEvent | undefined;
+    let derivedIndicator = source.indicator;
+
+    if (isAutoNextFed) {
+      const minEndMs = now.getTime() - 24 * 60 * 60 * 1_000;
+      const upcoming = events
+        .filter((candidate) => {
+          if (
+            typeof candidate.slug !== "string" ||
+            typeof candidate.title !== "string" ||
+            typeof candidate.endDate !== "string" ||
+            !Array.isArray(candidate.markets)
+          ) {
+            return false;
+          }
+          const endMs = Date.parse(candidate.endDate);
+          return (
+            FED_DECISION_TITLE_PATTERN.test(candidate.title.trim()) &&
+            Number.isFinite(endMs) &&
+            endMs >= minEndMs
+          );
+        })
+        .sort((a, b) => Date.parse(String(a.endDate)) - Date.parse(String(b.endDate)));
+
+      event = upcoming[0];
+      if (event && typeof event.title === "string") {
+        const match = FED_DECISION_TITLE_PATTERN.exec(event.title.trim());
+        if (match?.[1]) {
+          const shortMonth =
+            match[1].charAt(0).toUpperCase() + match[1].slice(1, 3).toLowerCase();
+          derivedIndicator = `${shortMonth} Fed decision`;
+        }
+      }
+    } else {
+      event = events[0];
+      if (event && event.slug !== source.seriesId) event = undefined;
+    }
+
+    if (!event || !Array.isArray(event.markets)) {
       return unavailableReading(source, "missing-observation", "The Polymarket event was not found.", now);
     }
 
@@ -104,11 +154,12 @@ export async function fetchPolymarketReading(
       return unavailableReading(source, "missing-observation", "The Polymarket event had no dated probability observation.", now);
     }
 
+    const resolvedSlug = typeof event.slug === "string" ? event.slug : source.seriesId;
     const directionLabel: Record<Direction, string> = { cut: "Cut", hold: "Hold", hike: "Hike" };
     return {
       id: source.id,
       pillarId: source.pillarId,
-      indicator: source.indicator,
+      indicator: derivedIndicator,
       provider: source.provider,
       providerShort: source.providerShort,
       value: leading[1],
@@ -118,8 +169,8 @@ export async function fetchPolymarketReading(
       observationDate,
       fetchedAt: now.toISOString(),
       freshness: freshnessForDate(observationDate, source.staleAfterDays, now),
-      sourceUrl: source.sourceUrl,
-      seriesId: source.seriesId,
+      sourceUrl: resolvedSlug ? `https://polymarket.com/event/${resolvedSlug}` : source.sourceUrl,
+      seriesId: resolvedSlug,
     };
   } catch (error) {
     return unavailableReading(

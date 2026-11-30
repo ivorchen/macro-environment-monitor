@@ -112,6 +112,45 @@ describe("public macro adapters", () => {
     );
   });
 
+  it("falls back to TreasuryDirect auctioned securities when Fiscal Data auctions are stale", async () => {
+    const source = FEATURED_SOURCE_DEFINITIONS.find(
+      (item) => item.id === "liquidity-treasury-issuance",
+    )!;
+    const fetchMock = vi.fn(async (input: URL | RequestInfo) => {
+      const url = String(input);
+      if (url.includes("/v1/accounting/od/auctions_query")) {
+        return jsonResponse({
+          data: [
+            {
+              auction_date: "2026-07-01",
+              security_type: "Note",
+              security_term: "5-Year",
+              offering_amt: "26000000000",
+            },
+          ],
+        });
+      }
+      return jsonResponse([
+        {
+          competitiveAuctionCloseDate: "2026-08-17T00:00:00",
+          issueDate: "2026-08-20T00:00:00",
+          offeringAmount: "95000000000",
+        },
+      ]);
+    });
+
+    const reading = await fetchTreasuryAuctionReading(source, {
+      fetcher: fetchMock as unknown as typeof fetch,
+      now,
+    });
+
+    expect(reading.value).toBe(95_000_000_000);
+    expect(reading.displayValue).toBe("$95B");
+    expect(reading.observationDate).toBe("2026-08-17");
+    expect(reading.freshness).toBe("fresh");
+    expect(reading.sourceUrl).toContain("treasurydirect.gov");
+  });
+
   it("calculates Core PCE year over year from BEA NIPA line 25", async () => {
     const source = FEATURED_SOURCE_DEFINITIONS.find(
       (item) => item.id === "inflation-core-pce",
@@ -207,7 +246,7 @@ describe("public macro adapters", () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
-  it("normalizes the Polymarket September Fed brackets into cut, hold, and hike", async () => {
+  it("auto-discovers the upcoming FOMC decision from Polymarket and normalizes brackets", async () => {
     const source = FEATURED_SOURCE_DEFINITIONS.find(
       (item) => item.id === "rates-polymarket-september-fed",
     )!;
@@ -218,18 +257,34 @@ describe("public macro adapters", () => {
       updatedAt,
     });
     const fetchMock = vi.fn(async (input: URL | RequestInfo) => {
-      expect(String(input)).toContain("slug=fed-decision-in-september-762");
-      return jsonResponse([{
-        slug: "fed-decision-in-september-762",
-        updatedAt: "2026-08-18T12:00:00Z",
-        markets: [
-          market("50+ bps decrease", "0.10"),
-          market("25 bps decrease", "0.20"),
-          market("No change", "0.30"),
-          market("25 bps increase", "0.35"),
-          market("50+ bps increase", "0.05", "2026-08-18T12:00:00Z"),
-        ],
-      }]);
+      expect(String(input)).toContain("tag_slug=fed-rates");
+      return jsonResponse([
+        {
+          slug: "fed-decisions-sepdec",
+          title: "Fed decisions (Sep–Dec)",
+          endDate: "2026-12-09T23:59:00Z",
+          markets: [market("No change", "0.50")],
+        },
+        {
+          slug: "fed-decision-in-september-762",
+          title: "Fed Decision in September?",
+          endDate: "2026-09-16T18:00:00Z",
+          updatedAt: "2026-08-18T12:00:00Z",
+          markets: [
+            market("50+ bps decrease", "0.10"),
+            market("25 bps decrease", "0.20"),
+            market("No change", "0.30"),
+            market("25 bps increase", "0.35"),
+            market("50+ bps increase", "0.05", "2026-08-18T12:00:00Z"),
+          ],
+        },
+        {
+          slug: "fed-decision-in-december-999",
+          title: "Fed Decision in December?",
+          endDate: "2026-12-10T18:00:00Z",
+          markets: [market("No change", "0.90")],
+        },
+      ]);
     });
 
     const [reading] = await fetchPolymarketReadings([source], {
@@ -237,11 +292,41 @@ describe("public macro adapters", () => {
       now,
     });
 
+    expect(reading.indicator).toBe("Sep Fed decision");
+    expect(reading.seriesId).toBe("fed-decision-in-september-762");
+    expect(reading.sourceUrl).toBe("https://polymarket.com/event/fed-decision-in-september-762");
     expect(reading.value).toBeCloseTo(40);
     expect(reading.displayValue).toBe("Hike 40.0%");
     expect(reading.transformation).toBe("Normalized distribution: cut 30.0%, hold 30.0%, hike 40.0%");
     expect(reading.observationDate).toBe("2026-08-18");
     expect(reading.freshness).toBe("fresh");
+  });
+
+  it("supports explicit Polymarket event slugs", async () => {
+    const source = {
+      ...FEATURED_SOURCE_DEFINITIONS.find((item) => item.id === "rates-polymarket-september-fed")!,
+      indicator: "Dec Fed decision",
+      seriesId: "fed-decision-in-december-999",
+    };
+    const fetchMock = vi.fn(async (input: URL | RequestInfo) => {
+      expect(String(input)).toContain("slug=fed-decision-in-december-999");
+      return jsonResponse([{
+        slug: "fed-decision-in-december-999",
+        updatedAt: "2026-08-18T12:00:00Z",
+        markets: [{
+          groupItemTitle: "No change",
+          outcomes: JSON.stringify(["Yes", "No"]),
+          outcomePrices: JSON.stringify(["0.85", "0.15"]),
+          updatedAt: "2026-08-18T11:55:00Z",
+        }],
+      }]);
+    });
+
+    const [reading] = await fetchPolymarketReadings([source], {
+      fetcher: fetchMock as unknown as typeof fetch,
+      now,
+    });
+    expect(reading.displayValue).toBe("Hold 100.0%");
   });
 
   it("makes every newly keyed provider explicit when credentials are missing", async () => {
@@ -348,5 +433,35 @@ describe("public macro adapters", () => {
     expect(readings.find((reading) => reading.id === "labor-payrolls")?.displayValue).toBe("+73K");
     expect(readings.find((reading) => reading.id === "labor-unemployment")?.displayValue).toBe("4.10%");
     expect(fetcher).toHaveBeenCalledTimes(4);
+  });
+
+  it("steps back to the latest computable YoY Core CPI month when the prior-year base month is missing", async () => {
+    const coreCpi = FEATURED_SOURCE_DEFINITIONS.find((item) => item.id === "inflation-core-cpi")!;
+    const blsMock = vi.fn(async () =>
+      jsonResponse({
+        status: "REQUEST_SUCCEEDED",
+        Results: {
+          series: [
+            {
+              seriesID: "CUSR0000SA0L1E",
+              data: [
+                { year: "2026", period: "M10", value: "339.900" },
+                { year: "2026", period: "M09", value: "338.896" },
+                { year: "2025", period: "M09", value: "330.418" },
+              ],
+            },
+          ],
+        },
+      }),
+    ) as unknown as typeof fetch;
+
+    const [reading] = await fetchBlsReadings([coreCpi], {
+      fetcher: blsMock,
+      now: new Date("2026-11-29T03:00:00Z"),
+    });
+
+    expect(reading.freshness).toBe("fresh");
+    expect(reading.observationDate).toBe("2026-09-30");
+    expect(reading.displayValue).toBe("2.57%");
   });
 });
