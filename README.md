@@ -18,6 +18,7 @@ No Codex/ChatGPT desktop tasks, external databases, or local report schedulers a
 - [Architecture and data flow](docs/architecture.md) for dashboard workspaces, API routes, and Redis
 - [Development conventions](docs/conventions.md) for setup, environment variables, and verification
 - [Macro Time Machine design](docs/time-machine-design.md) for crisis replay, What-If stress testing, and historical analogs
+- [iOS native app](apps/ios/README.md) for SwiftUI iPhone/iPad client, `MacroMonitorKit`, and Xcode project setup
 
 ## Stack
 
