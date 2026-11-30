@@ -35,10 +35,13 @@ export function SenateWeeklySummary() {
     <Card className="mb-4 border-[#d9ddd7] bg-[#fbfaf6] shadow-none">
       <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
         <div>
-          <p className="mb-2 text-[9px] font-extrabold tracking-[.18em] text-[#6f7d78]">{t("senate.summaryEyebrow").toUpperCase()}</p>
-          <CardTitle className="font-display text-2xl">{t("senate.summaryTitle")}</CardTitle>
+          <p className="tm-mono mb-2 inline-flex items-center gap-2 text-[10.5px] font-medium uppercase tracking-[0.12em] text-[var(--tm-ink-muted)]">
+            <span className="eyebrow-dot" aria-hidden="true" />
+            {t("senate.summaryEyebrow")}
+          </p>
+          <CardTitle className="font-display text-2xl font-semibold tracking-[-0.03em] text-[var(--tm-ink)]">{t("senate.summaryTitle")}</CardTitle>
         </div>
-        <Landmark className="size-5 text-[#6f7d78]" />
+        <Landmark className="size-5 text-[var(--tm-ink-muted)]" />
       </CardHeader>
       <CardContent>
         {!payload && !failed && <LoaderCircle className="size-4 animate-spin text-[#718079]" aria-label={t("senate.summaryLoading")} />}
@@ -61,9 +64,9 @@ export function SenateWeeklySummary() {
               <p className="text-xs leading-5">{t("senate.independent")}: {payload.popularByParty["Independent/Other"][0]?.ticker ?? t("senate.none")}</p>
             </div>
             <div>
-              <p className="text-[9px] font-bold tracking-[.12em] text-[#74817b]">{t("senate.filingLag").toUpperCase()}</p>
-              <p className="mt-2 font-display text-2xl">{payload.overview.medianDisclosureLagDays === null ? "—" : t("senate.daysValue", { count: payload.overview.medianDisclosureLagDays })}</p>
-              <p className="mt-1 text-[10px] leading-4 text-[#74817b]">{t("senate.summaryLagHelp")}</p>
+              <p className="tm-mono text-[10px] font-medium uppercase tracking-[0.1em] text-[var(--tm-ink-muted)]">{t("senate.filingLag")}</p>
+              <p className="tm-mono mt-2 text-2xl font-semibold text-[var(--tm-ink)]">{payload.overview.medianDisclosureLagDays === null ? "—" : t("senate.daysValue", { count: payload.overview.medianDisclosureLagDays })}</p>
+              <p className="mt-1 text-[10px] leading-4 text-[var(--tm-ink-muted)]">{t("senate.summaryLagHelp")}</p>
             </div>
           </div>
         )}

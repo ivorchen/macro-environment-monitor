@@ -57,10 +57,11 @@ export function MarketSnapshotPanel() {
     <section className="mt-4">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <p className="mb-2 text-[9px] font-extrabold tracking-[0.2em] text-[#6f7d78]">
-            {t("market.eyebrow").toUpperCase()}
+          <p className="tm-mono mb-2 inline-flex items-center gap-2 text-[10.5px] font-medium uppercase tracking-[0.12em] text-[var(--tm-ink-muted)]">
+            <span className="eyebrow-dot" aria-hidden="true" />
+            {t("market.eyebrow")}
           </p>
-          <h3 className="font-display text-3xl">{t("market.title")}</h3>
+          <h3 className="font-display text-2xl font-semibold tracking-[-0.03em] text-[var(--tm-ink)]">{t("market.title")}</h3>
         </div>
         <div className="flex items-center gap-2">
           {payload && (

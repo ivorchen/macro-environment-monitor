@@ -176,7 +176,7 @@ export async function loadEconomicCalendar(options: {
 
         const response = await fetcher(url, {
           headers: { Accept: "application/json" },
-          signal: AbortSignal.timeout(8_000),
+          signal: AbortSignal.timeout(20_000),
         });
         const payload = await response.json() as FredReleaseDatesResponse;
         if (!response.ok) throw new Error(payload.error_message || `FRED returned ${response.status}`);

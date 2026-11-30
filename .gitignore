@@ -51,3 +51,7 @@ yarn-error.log*
 
 # Private daily screenshots and social image packages
 /reports/moments/
+
+# Offline historical dataset cache
+/.cache/
+/data/history-v2-alpha.json.gz

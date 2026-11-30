@@ -11,8 +11,15 @@ export type RiskScoreComponent = {
   contribution: number | null;
   observationDate: string | null;
   inputsUsed: number;
+  usedInputIds?: string[];
   inputsExpected: number;
   rationale: string;
+};
+
+export type WeeklyRiskBaseline = {
+  weekEndDate: string;
+  score: number | null;
+  pillars: Partial<Record<RiskScoreComponent["id"], number | null>>;
 };
 
 export type RiskScoreResponse = {
@@ -22,6 +29,7 @@ export type RiskScoreResponse = {
   zone: RiskZone | "unavailable";
   coverage: number;
   components: RiskScoreComponent[];
+  weeklyBaseline?: WeeklyRiskBaseline;
 };
 
 const clamp = (value: number, min = 0, max = 100) => Math.min(max, Math.max(min, value));
@@ -46,7 +54,7 @@ function component(options: {
   weight: number;
   values: Array<number | undefined>;
   dates: Array<string | null | undefined>;
-  expected: number;
+  inputIds: string[];
   rationale: (score: number, used: number) => string;
 }): RiskScoreComponent {
   const values = options.values.filter((value): value is number => Number.isFinite(value));
@@ -58,7 +66,8 @@ function component(options: {
     contribution: null,
     observationDate: latestDate(options.dates),
     inputsUsed: values.length,
-    inputsExpected: options.expected,
+    inputsExpected: options.inputIds.length,
+    usedInputIds: options.inputIds.filter((_, index) => Number.isFinite(options.values[index])),
     rationale: score === null ? "No eligible current inputs were available." : options.rationale(score, values.length),
   };
 }
@@ -100,7 +109,7 @@ export function calculateRiskScore(options: {
       const input = available(readings, rule.input);
       return component({ id: rule.id, weight: 10,
         values: [input ? linearScore(input.value!, rule.low, rule.high, rule.from, rule.to) : undefined],
-        dates: [input?.observationDate], expected: 1, rationale: () => rule.explanation });
+        dates: [input?.observationDate], inputIds: [rule.input], rationale: () => rule.explanation });
     }),
     component({
       id: "liquidity",
@@ -112,7 +121,7 @@ export function calculateRiskScore(options: {
           : linearScore(nfci.fourWeekChange, -0.12, 0.12, 85, 15),
       ],
       dates: [options.nfci?.observationDate],
-      expected: 2,
+      inputIds: ["nfci-level", "nfci-four-week-change"],
       rationale: (score) => score >= 60 ? "Financial conditions are loose or becoming easier." : score <= 40 ? "Financial conditions are tight or tightening." : "Financial conditions are close to neutral.",
     }),
     component({
@@ -123,7 +132,7 @@ export function calculateRiskScore(options: {
         twoYear && tenYear ? linearScore(tenYear.value! - twoYear.value!, -0.75, 1.25, 20, 82) : undefined,
       ],
       dates: [realYield?.observationDate, twoYear?.observationDate, tenYear?.observationDate],
-      expected: 2,
+      inputIds: ["rates-real-10y", "rates-10y-minus-2y"],
       rationale: (score) => score >= 60 ? "Real yields and the curve are comparatively supportive." : score <= 40 ? "Real yields or curve structure remain restrictive." : "Rates send a balanced signal.",
     }),
     component({
@@ -134,7 +143,7 @@ export function calculateRiskScore(options: {
         corePce ? linearScore(corePce.value!, 2, 4.5, 82, 12) : undefined,
       ],
       dates: [coreCpi?.observationDate, corePce?.observationDate],
-      expected: 2,
+      inputIds: ["inflation-core-cpi", "inflation-core-pce"],
       rationale: (score, used) => score >= 60 ? `${used} core inflation reading${used === 1 ? " is" : "s are"} near a supportive range.` : score <= 40 ? "Core inflation remains materially above a risk-supportive range." : "Inflation is moderating but not fully benign.",
     }),
     component({
@@ -145,7 +154,7 @@ export function calculateRiskScore(options: {
         unemployment ? linearScore(unemployment.value!, 3.4, 5.2, 82, 18) : undefined,
       ],
       dates: [payrolls?.observationDate, unemployment?.observationDate],
-      expected: 2,
+      inputIds: ["labor-payrolls", "labor-unemployment"],
       rationale: (score) => score >= 60 ? "Employment growth and unemployment remain supportive." : score <= 40 ? "Labor readings point to meaningful downside risk." : "Labor is cooling without a decisive signal.",
     }),
     component({
@@ -156,7 +165,7 @@ export function calculateRiskScore(options: {
         regionalBanks ? linearScore(regionalBanks.value!, -10, 10, 12, 88) : undefined,
       ],
       dates: [highYield?.observationDate, regionalBanks?.observationDate],
-      expected: 2,
+      inputIds: ["credit-hy-spreads", "credit-regional-banks"],
       rationale: (score) => score >= 60 ? "Credit spreads and regional banks are confirming risk appetite." : score <= 40 ? "Credit or regional-bank performance signals stress." : "Tight spreads are offset by mixed bank performance.",
     }),
     component({
@@ -164,7 +173,7 @@ export function calculateRiskScore(options: {
       weight: 10,
       values: [equalWeight, smallLarge, cyclicals].map((reading) => reading ? linearScore(reading.value!, -10, 10, 10, 90) : undefined),
       dates: [equalWeight?.observationDate, smallLarge?.observationDate, cyclicals?.observationDate],
-      expected: 3,
+      inputIds: ["breadth-equal-weight", "breadth-small-large", "breadth-cyclicals-defensives"],
       rationale: (score) => score >= 60 ? "Equal weight, small caps, and cyclicals show broad participation." : score <= 40 ? "Participation is narrow across breadth proxies." : "Breadth is mixed across market segments.",
     }),
   ];

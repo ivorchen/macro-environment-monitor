@@ -21,22 +21,32 @@ export type DailyMarketInsight = MarketInsightContent & {
 export type DailyMarketInsightResponse = {
   insight: DailyMarketInsight;
   cache: {
-    backend: "redis";
-    status: "hit" | "previous-day";
+    backend: "redis" | "none";
+    status: "hit" | "previous-day" | "generated";
+    expiresAt?: string;
+  };
+  provider?: {
+    geminiConfigured: boolean;
+    model?: string;
   };
 };
 
 export class MarketInsightError extends Error {
   constructor(
     message: string,
-    readonly code: "configuration-required" | "report-unavailable" | "invalid-report",
+    readonly code:
+      | "configuration-required"
+      | "report-unavailable"
+      | "invalid-report"
+      | "generation-failed"
+      | "rate-limited",
   ) {
     super(message);
     this.name = "MarketInsightError";
   }
 }
 
-function reportDateInNewYork(now: Date) {
+export function reportDateInNewYork(now: Date) {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/New_York",
     year: "numeric",
@@ -49,7 +59,23 @@ export function marketInsightCacheKey(now: Date) {
   return `ai-market-insight:v1:${reportDateInNewYork(now)}`;
 }
 
+export const MARKET_INSIGHT_ACTIVE_CACHE_KEY = "ai-market-insight:v1:active";
 export const MARKET_INSIGHT_LATEST_CACHE_KEY = "ai-market-insight:v1:latest";
+export const MARKET_INSIGHT_TTL_SECONDS = 6 * 60 * 60;
+export const MARKET_INSIGHT_TTL_MS = MARKET_INSIGHT_TTL_SECONDS * 1000;
+
+const LATEST_TTL_SECONDS = 8 * 24 * 60 * 60;
+
+export function marketInsightExpiresAt(generatedAt: string): string {
+  return new Date(Date.parse(generatedAt) + MARKET_INSIGHT_TTL_MS).toISOString();
+}
+
+export function isMarketInsightFresh(
+  insight: Pick<DailyMarketInsight, "generatedAt">,
+  now: Date,
+): boolean {
+  return Date.parse(insight.generatedAt) + MARKET_INSIGHT_TTL_MS > now.getTime();
+}
 
 function requireText(value: unknown, field: string) {
   if (typeof value !== "string" || !value.trim()) {
@@ -87,7 +113,7 @@ function validateContent(value: unknown, field = ""): MarketInsightContent {
   };
 }
 
-function validatePublishedInsight(value: unknown): DailyMarketInsight {
+export function validatePublishedInsight(value: unknown): DailyMarketInsight {
   if (!value || typeof value !== "object") {
     throw new MarketInsightError("The published report is not an object.", "invalid-report");
   }
@@ -118,32 +144,108 @@ function validatePublishedInsight(value: unknown): DailyMarketInsight {
 export async function loadDailyMarketInsight(options: {
   store?: DailyInsightStore;
   now?: Date;
+  throwOnGenerateError?: boolean;
+  generate?: () => Promise<DailyMarketInsight>;
+  geminiConfigured?: boolean;
 }): Promise<DailyMarketInsightResponse> {
-  if (!options.store) {
+  const now = options.now ?? new Date();
+  const providerMeta = options.geminiConfigured !== undefined
+    ? { provider: { geminiConfigured: options.geminiConfigured } }
+    : {};
+
+  if (!options.store && !options.generate) {
     throw new MarketInsightError(
-      "REDIS_URL is required for daily AI market insights.",
+      "REDIS_URL and GEMINI_API_KEY are required for AI market insights.",
       "configuration-required",
     );
   }
 
-  const current = await options.store.get<unknown>(marketInsightCacheKey(options.now ?? new Date()));
-  if (current) {
-    return {
-      insight: validatePublishedInsight(current),
-      cache: { backend: "redis", status: "hit" },
-    };
+  let expiredCachedInsight: DailyMarketInsight | null = null;
+  if (options.store) {
+    const activeRaw = await options.store.get<unknown>(MARKET_INSIGHT_ACTIVE_CACHE_KEY);
+    const fromDailyKey = activeRaw === null;
+    const raw = fromDailyKey
+      ? await options.store.get<unknown>(marketInsightCacheKey(now))
+      : activeRaw;
+
+    if (raw) {
+      const validated = validatePublishedInsight(raw);
+      if (isMarketInsightFresh(validated, now)) {
+        if (fromDailyKey) {
+          const remainingTtlSeconds = Math.max(
+            1,
+            Math.ceil((Date.parse(validated.generatedAt) + MARKET_INSIGHT_TTL_MS - now.getTime()) / 1000),
+          );
+          await options.store.set(MARKET_INSIGHT_ACTIVE_CACHE_KEY, validated, remainingTtlSeconds);
+        }
+        return {
+          insight: validated,
+          cache: {
+            backend: options.store.backend,
+            status: "hit",
+            expiresAt: marketInsightExpiresAt(validated.generatedAt),
+          },
+          ...providerMeta,
+        };
+      }
+      expiredCachedInsight = validated;
+    }
   }
 
-  const latest = await options.store.get<unknown>(MARKET_INSIGHT_LATEST_CACHE_KEY);
-  if (latest) {
-    return {
-      insight: validatePublishedInsight(latest),
-      cache: { backend: "redis", status: "previous-day" },
-    };
+  let generateError: unknown = null;
+  if (options.generate) {
+    try {
+      const generated = validatePublishedInsight(await options.generate());
+      if (options.store) {
+        await Promise.all([
+          options.store.set(MARKET_INSIGHT_ACTIVE_CACHE_KEY, generated, MARKET_INSIGHT_TTL_SECONDS),
+          options.store.set(marketInsightCacheKey(now), generated, MARKET_INSIGHT_TTL_SECONDS),
+          options.store.set(MARKET_INSIGHT_LATEST_CACHE_KEY, generated, LATEST_TTL_SECONDS),
+        ]);
+      }
+      return {
+        insight: generated,
+        cache: {
+          backend: options.store ? options.store.backend : "none",
+          status: "generated",
+          expiresAt: marketInsightExpiresAt(generated.generatedAt),
+        },
+        ...(options.geminiConfigured !== undefined
+          ? { provider: { geminiConfigured: options.geminiConfigured, model: generated.model } }
+          : {}),
+      };
+    } catch (error) {
+      generateError = error;
+      if (options.throwOnGenerateError) {
+        throw error;
+      }
+    }
+  }
+
+  if (options.store) {
+    const latest = await options.store.get<unknown>(MARKET_INSIGHT_LATEST_CACHE_KEY);
+    if (latest) {
+      return {
+        insight: validatePublishedInsight(latest),
+        cache: { backend: options.store.backend, status: "previous-day" },
+        ...providerMeta,
+      };
+    }
+    if (expiredCachedInsight) {
+      return {
+        insight: expiredCachedInsight,
+        cache: { backend: options.store.backend, status: "previous-day" },
+        ...providerMeta,
+      };
+    }
+  }
+
+  if (generateError) {
+    throw generateError;
   }
 
   throw new MarketInsightError(
-    "No market insight has been published yet. Run the daily insight task or pnpm insight:publish.",
+    "No market insight has been published yet. Configure GEMINI_API_KEY in .env.local or run pnpm insight:publish.",
     "report-unavailable",
   );
 }

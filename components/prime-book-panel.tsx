@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, BookOpen, ExternalLink, LoaderCircle, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, BookOpen, ExternalLink, LoaderCircle } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { GallerySelect } from "@/components/ui/gallery-select";
 import { PRIME_BOOK_RANGES, type PrimeBookPoint, type PrimeBookRange, type PrimeBookResponse } from "@/lib/data/prime-book";
 import { useI18n } from "@/lib/i18n";
+import { cacheExpiresAt, useAutoRefresh } from "@/lib/use-auto-refresh";
 import { cn } from "@/lib/utils";
 
 const WIDTH = 1000;
@@ -49,9 +50,9 @@ const COPY = {
 
 type MetricKey = "gross_leverage" | "net_leverage" | "display_long_short_ratio";
 const SERIES: Array<{ key: MetricKey; color: string }> = [
-  { key: "gross_leverage", color: "#175f47" },
-  { key: "net_leverage", color: "#b06a39" },
-  { key: "display_long_short_ratio", color: "#426d9b" },
+  { key: "gross_leverage", color: "var(--tm-positive)" },
+  { key: "net_leverage", color: "var(--tm-warning)" },
+  { key: "display_long_short_ratio", color: "var(--tm-accent)" },
 ];
 
 function signed(value: number | null) {
@@ -86,21 +87,29 @@ export function PrimeBookPanel() {
   const [provider, setProvider] = useState("");
   const [payload, setPayload] = useState<PrimeBookResponse | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
-  const [reload, setReload] = useState(0);
 
-  useEffect(() => {
-    let active = true;
+  const load = useCallback(async (background = false) => {
     const query = new URLSearchParams({ range });
     if (provider) query.set("provider", provider);
-    void fetch(`/api/positioning/prime-book?${query}`, { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`Prime Book endpoint returned ${response.status}.`);
-        return response.json() as Promise<PrimeBookResponse>;
-      })
-      .then((next) => { if (active) { setPayload(next); setStatus("ready"); } })
-      .catch(() => { if (active) setStatus("error"); });
-    return () => { active = false; };
-  }, [provider, range, reload]);
+    try {
+      const response = await fetch(`/api/positioning/prime-book?${query}`, { cache: "no-store" });
+      if (!response.ok) throw new Error(`Prime Book endpoint returned ${response.status}.`);
+      const next = (await response.json()) as PrimeBookResponse;
+      setPayload(next);
+      setStatus("ready");
+    } catch {
+      if (!background) setStatus("error");
+    }
+  }, [provider, range]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void load(false); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
+
+  useAutoRefresh(() => void load(true), {
+    expiresAt: cacheExpiresAt(payload?.generatedAt),
+  });
 
   const chart = useMemo(() => geometry(payload?.points ?? []), [payload?.points]);
   const isPublicFormPf = payload?.sourceMode === "public-form-pf";
@@ -113,27 +122,36 @@ export function PrimeBookPanel() {
 
   return (
     <section className="mt-4" aria-labelledby="prime-book-title">
-      <Card className="overflow-hidden border-[#d9ddd7] bg-[#fbfaf6] shadow-none">
-        <CardHeader className="gap-4 border-b border-[#e0e3de] lg:flex-row lg:items-end lg:justify-between">
+      <Card className="overflow-hidden rounded-2xl border-[var(--tm-border)] bg-[var(--tm-surface)] shadow-none">
+        <CardHeader className="gap-4 border-b border-[var(--tm-border)] lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="mb-2 text-[9px] font-extrabold tracking-[0.2em] text-[#6f7d78]">{(isPublicFormPf ? copy.publicEyebrow : copy.eyebrow).toUpperCase()}</p>
-            <CardTitle id="prime-book-title" className="font-display text-3xl font-medium">{isPublicFormPf ? copy.publicTitle : copy.title}</CardTitle>
-            <p className="mt-2 max-w-3xl text-xs leading-5 text-[#6f7d78]">{isPublicFormPf ? copy.publicDescription : copy.description}</p>
+            <p className="tm-mono mb-2 inline-flex items-center gap-2 text-[10.5px] font-medium uppercase tracking-[0.12em] text-[var(--tm-ink-muted)]">
+              <span className="eyebrow-dot" aria-hidden="true" />
+              {isPublicFormPf ? copy.publicEyebrow : copy.eyebrow}
+            </p>
+            <CardTitle id="prime-book-title" className="font-display text-2xl font-semibold tracking-[-0.03em] text-[var(--tm-ink)]">{isPublicFormPf ? copy.publicTitle : copy.title}</CardTitle>
+            <p className="mt-2 max-w-3xl text-xs leading-5 text-[var(--tm-ink-secondary)]">{isPublicFormPf ? copy.publicDescription : copy.description}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {payload && payload.providers.length > 1 && (
-              <select value={provider || payload.provider || ""} onChange={(event) => { setStatus("loading"); setProvider(event.target.value); }} className="h-9 max-w-52 rounded-full border border-[#d4d9d3] bg-white/60 px-3 text-xs" aria-label={copy.provider}>
-                {payload.providers.map((item) => <option key={item.provider} value={item.provider}>{item.provider}</option>)}
-              </select>
+              <GallerySelect
+                variant="pill"
+                align="end"
+                label={copy.provider}
+                value={provider || payload.provider || ""}
+                onValueChange={(next) => {
+                  setStatus("loading");
+                  setProvider(next);
+                }}
+                options={payload.providers.map((item) => ({ value: item.provider, label: item.provider }))}
+                className="max-w-52"
+              />
             )}
-            <div className="flex rounded-full border border-[#d4d9d3] bg-white/50 p-1">
+            <div className="flex rounded-full border border-[var(--tm-border)] bg-[var(--tm-recessed)] p-1">
               {PRIME_BOOK_RANGES.map((option) => (
-                <button key={option} onClick={() => { setStatus("loading"); setRange(option); }} className={cn("rounded-full px-2 py-1 text-[9px] font-bold", range === option && "bg-[#175f47] text-white")}>{option}</button>
+                <button key={option} onClick={() => { setStatus("loading"); setRange(option); }} className={cn("tm-mono rounded-full px-2.5 py-1 text-[10px] font-medium transition-colors", range === option ? "bg-[var(--tm-cta-bg)] text-[var(--tm-cta-fg)]" : "text-[var(--tm-ink-muted)] hover:text-[var(--tm-ink)]")}>{option}</button>
               ))}
             </div>
-            <Button variant="outline" size="sm" className="rounded-full" onClick={() => { setStatus("loading"); setReload((value) => value + 1); }} aria-label={copy.refresh}>
-              <RefreshCw className={cn("size-3.5", status === "loading" && "animate-spin")} /> {t("common.refresh")}
-            </Button>
           </div>
         </CardHeader>
         <CardContent className="p-4 sm:p-6">
@@ -158,10 +176,10 @@ export function PrimeBookPanel() {
                   </div>
                 ))}
               </div>
-              <div className="mt-4 overflow-x-auto rounded-2xl border border-[#e0e3de] bg-white/35 p-2 sm:p-4">
-                <div className="mb-2 flex flex-wrap gap-4 text-[9px] font-semibold text-[#66746e]">{SERIES.map(({ key, color }) => <span key={key} className="flex items-center gap-1.5"><i className="h-0.5 w-5" style={{ backgroundColor: color }} />{key === "gross_leverage" ? (isPublicFormPf ? copy.publicGross : copy.gross) : key === "net_leverage" ? (isPublicFormPf ? copy.publicNet : copy.net) : copy.ratio}</span>)}</div>
+              <div className="mt-4 overflow-x-auto rounded-2xl border border-[var(--tm-border)] bg-[var(--tm-recessed)] p-2 sm:p-4">
+                <div className="tm-mono mb-2 flex flex-wrap gap-4 text-[10px] font-medium text-[var(--tm-ink-secondary)]">{SERIES.map(({ key, color }) => <span key={key} className="flex items-center gap-1.5"><i className="h-0.5 w-5" style={{ backgroundColor: color }} />{key === "gross_leverage" ? (isPublicFormPf ? copy.publicGross : copy.gross) : key === "net_leverage" ? (isPublicFormPf ? copy.publicNet : copy.net) : copy.ratio}</span>)}</div>
                 <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="min-w-[680px]" role="img" aria-label={`${isPublicFormPf ? copy.publicTitle : copy.title}: ${copy.exact}`}>
-                  {[0, .5, 1].map((fraction) => { const value = chart.yMin + (chart.yMax - chart.yMin) * fraction; const y = chart.y(value); return <g key={fraction}><line x1={PAD.left} x2={WIDTH - PAD.right} y1={y} y2={y} stroke="#d9ddd7" /><text x={PAD.left - 8} y={y + 3} textAnchor="end" fontSize="10" fill="#708079">{value.toFixed(2)}</text></g>; })}
+                  {[0, .5, 1].map((fraction) => { const value = chart.yMin + (chart.yMax - chart.yMin) * fraction; const y = chart.y(value); return <g key={fraction}><line x1={PAD.left} x2={WIDTH - PAD.right} y1={y} y2={y} stroke="var(--tm-border)" /><text x={PAD.left - 8} y={y + 3} textAnchor="end" fontSize="10" className="tm-mono" fill="var(--tm-ink-muted)">{value.toFixed(2)}</text></g>; })}
                   {SERIES.map(({ key, color }) => {
                     const eligible = payload.points.map((point, index) => ({ point, index, value: point[key] })).filter((item): item is { point: PrimeBookPoint; index: number; value: number } => typeof item.value === "number");
                     const path = eligible.map((item, index) => `${index ? "L" : "M"}${chart.x(item.index).toFixed(2)},${chart.y(item.value).toFixed(2)}`).join(" ");
@@ -174,7 +192,7 @@ export function PrimeBookPanel() {
                 <span><strong>{payload.provider}</strong> · {payload.points.length} {copy.observations} · {dateLabel(payload.latest.date, intlLocale)} · {payload.latest.methodology} · {payload.latest.universe}</span>
                 {payload.latest.source_url ? <a href={payload.latest.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-[#175f47] hover:underline">{t("common.source")} <ExternalLink className="size-3" /></a> : <span>{payload.latest.source_reference}</span>}
               </div>
-              {isPublicFormPf && <p className="mt-3 rounded-xl border border-[#c7d8e2] bg-[#e9f1f5] p-3 text-[10px] leading-4 text-[#355b70]">{copy.publicGuardrail}</p>}
+              {isPublicFormPf && <p className="mt-3 rounded-xl border border-[var(--tm-accent)]/30 bg-[var(--tm-recessed)] p-3 text-[11px] leading-5 text-[var(--tm-ink-secondary)]">{copy.publicGuardrail}</p>}
               {payload.freshness === "stale" && <Badge variant="outline" className="mt-3 border-[#dfcfaa] bg-[#f5ecd8] text-[#805c22]">{isPublicFormPf ? copy.publicStale : copy.stale}</Badge>}
               {payload.dataQuality.warnings.length > 0 && <div className="mt-3 flex gap-2 rounded-xl border border-[#e3beb7] bg-[#f6e7e3] p-3 text-[10px] text-[#813d35]"><AlertTriangle className="size-4 shrink-0" /><span>{copy.ratioWarning}: {payload.dataQuality.warnings.join(" ")}</span></div>}
             </>

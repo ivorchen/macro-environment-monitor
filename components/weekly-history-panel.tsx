@@ -134,9 +134,9 @@ export function WeeklyHistoryPanel({
     <div className="mx-auto max-w-[1500px] px-4 py-8 sm:px-7 lg:px-12 lg:py-10">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="mb-2 text-[10px] font-extrabold tracking-[0.2em] text-[#6f7d78]">{t("journal.eyebrow").toUpperCase()}</p>
-          <h2 className="font-display text-4xl tracking-[-0.04em] sm:text-5xl">{t("journal.title")}</h2>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-[#66746e]">
+          <p className="tm-mono mb-2 inline-flex items-center gap-2 text-[10.5px] font-medium uppercase tracking-[0.12em] text-[#6f7d78]"><span className="eyebrow-dot" aria-hidden="true" />{t("journal.eyebrow")}</p>
+          <h2 className="font-display text-3xl font-semibold tracking-[-0.032em] text-[var(--tm-ink)] sm:text-4xl">{t("journal.title")}</h2>
+          <p className="mt-3 max-w-2xl text-[14px] leading-relaxed text-[#66746e]">
             Freeze the evidence behind each decision, compare it with the prior review, and score the thesis only after its stated horizon.
           </p>
         </div>
@@ -150,7 +150,7 @@ export function WeeklyHistoryPanel({
           <CardHeader>
             <div className="flex items-start justify-between gap-4">
               <div>
-                <CardTitle className="font-display text-3xl">{t("journal.save")}</CardTitle>
+                <CardTitle className="font-display text-2xl font-semibold tracking-[-0.03em] text-[var(--tm-ink)]">{t("journal.save")}</CardTitle>
                 <CardDescription className="mt-1">{t("journal.saveHelp")}</CardDescription>
               </div>
               <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#e1eadf] text-[#175f47]">
@@ -252,7 +252,7 @@ export function WeeklyHistoryPanel({
 
       <section className="mt-8" aria-labelledby="review-history-title">
         <div className="mb-4 flex items-center justify-between gap-3">
-          <div><p className="mb-2 text-[9px] font-extrabold tracking-[0.18em] text-[#6f7d78]">{t("journal.historyEyebrow").toUpperCase()}</p><h3 id="review-history-title" className="font-display text-3xl">{t("journal.history")}</h3></div>
+          <div><p className="tm-mono mb-2 inline-flex items-center gap-2 text-[10.5px] font-medium uppercase tracking-[0.12em] text-[#6f7d78]"><span className="eyebrow-dot" aria-hidden="true" />{t("journal.historyEyebrow")}</p><h3 id="review-history-title" className="font-display text-2xl font-semibold tracking-[-0.03em] text-[var(--tm-ink)]">{t("journal.history")}</h3></div>
           <History className="size-5 text-[#6f7d78]" />
         </div>
 
@@ -269,7 +269,7 @@ export function WeeklyHistoryPanel({
                 <Card key={review.id} className="border-[#d9ddd7] bg-[#fbfaf6] shadow-none">
                   <CardHeader>
                     <div className="flex items-start justify-between gap-4">
-                      <div><p className="text-[9px] font-bold tracking-[.14em] text-[#74817b]">{formatReviewDate(review.reviewDate, intlLocale)}</p><CardTitle className="mt-1 font-display text-2xl">{review.regimeLabel}</CardTitle><CardDescription>{review.posture} · {review.totalScore} / {review.scoreScale ?? 18}</CardDescription></div>
+                      <div><p className="tm-mono text-[10px] font-medium uppercase tracking-[.12em] text-[#74817b]">{formatReviewDate(review.reviewDate, intlLocale)}</p><CardTitle className="mt-1 font-display text-xl font-semibold tracking-[-0.025em] text-[var(--tm-ink)]">{review.regimeLabel}</CardTitle><CardDescription>{review.posture} · {review.totalScore} / {review.scoreScale ?? 18}</CardDescription></div>
                       <Button variant="outline" size="sm" className="rounded-full" onClick={() => downloadReview(review, previous)}><Download className="size-3.5" /> {t("journal.export")}</Button>
                     </div>
                   </CardHeader>

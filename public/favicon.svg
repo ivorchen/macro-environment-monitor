@@ -1,9 +1,20 @@
 <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect width="64" height="64" rx="16" fill="#111821"/>
-  <path d="M12 44L24 32L32 39L51 18" stroke="#59BDD6" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M41.5 18.5L51.5 18L51 28" stroke="#59BDD6" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="12" cy="44" r="3.5" fill="#DFF1F5"/>
-  <circle cx="24" cy="32" r="3.5" fill="#DFF1F5"/>
-  <circle cx="32" cy="39" r="3.5" fill="#DFF1F5"/>
-  <circle cx="51" cy="18" r="3.5" fill="#DFF1F5"/>
+  <style>
+    .ring { stroke: none; }
+    @media (prefers-color-scheme: dark) {
+      .ring { stroke: #383B3F; stroke-width: 2; }
+    }
+  </style>
+  <circle class="ring" cx="32" cy="32" r="30" fill="#0A0A0A"/>
+  <text
+    x="30.5"
+    y="41.5"
+    text-anchor="middle"
+    fill="#FFFFFF"
+    font-family="Georgia, 'Times New Roman', serif"
+    font-style="italic"
+    font-weight="400"
+    font-size="27"
+    letter-spacing="-1.2"
+  >MM</text>
 </svg>

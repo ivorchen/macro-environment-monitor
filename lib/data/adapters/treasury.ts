@@ -18,10 +18,20 @@ type TreasuryAuctionsResponse = {
   }>;
 };
 
+type TreasuryDirectAuctionRow = {
+  competitiveAuctionCloseDate?: string;
+  issueDate?: string;
+  offeringAmount?: string;
+};
+
 const TREASURY_ENDPOINT =
   "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/dts/operating_cash_balance";
 const TREASURY_AUCTIONS_ENDPOINT =
   "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/od/auctions_query";
+const TREASURYDIRECT_AUCTIONED_ENDPOINT =
+  "https://www.treasurydirect.gov/TA_WS/securities/auctioned?format=json&days=14";
+const TREASURYDIRECT_SOURCE_URL =
+  "https://www.treasurydirect.gov/auctions/announcements-data-results/";
 
 export async function fetchTreasuryReading(
   source: IndicatorSourceDefinition,
@@ -65,12 +75,55 @@ export async function fetchTreasuryReading(
   }
 }
 
+async function fetchTreasuryDirectAuctionFallback(
+  source: IndicatorSourceDefinition,
+  now: Date,
+  fetcher: typeof fetch,
+): Promise<IndicatorReading | null> {
+  const today = now.toISOString().slice(0, 10);
+  try {
+    const response = await fetcher(TREASURYDIRECT_AUCTIONED_ENDPOINT, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!response.ok) return null;
+    const rows = (await response.json()) as TreasuryDirectAuctionRow[];
+    if (!Array.isArray(rows)) return null;
+
+    const candidates = rows
+      .map((row) => {
+        const rawDate = row.competitiveAuctionCloseDate ?? row.issueDate;
+        const auctionDate = typeof rawDate === "string" ? rawDate.slice(0, 10) : "";
+        const amount = Number(String(row.offeringAmount ?? "").replaceAll(",", ""));
+        return { auctionDate, amount };
+      })
+      .filter(
+        (item) =>
+          /^\d{4}-\d{2}-\d{2}$/.test(item.auctionDate) &&
+          item.auctionDate <= today &&
+          Number.isFinite(item.amount) &&
+          item.amount > 0,
+      )
+      .sort((a, b) => b.auctionDate.localeCompare(a.auctionDate));
+
+    const latest = candidates[0];
+    if (!latest) return null;
+    return {
+      ...createReading(source, latest.amount, latest.auctionDate, now),
+      sourceUrl: TREASURYDIRECT_SOURCE_URL,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchTreasuryAuctionReading(
   source: IndicatorSourceDefinition,
   options: AdapterOptions = {},
 ): Promise<IndicatorReading> {
   const now = options.now ?? new Date();
   const fetcher = options.fetcher ?? fetch;
+  let primary: IndicatorReading;
 
   try {
     const url = new URL(TREASURY_AUCTIONS_ENDPOINT);
@@ -92,23 +145,36 @@ export async function fetchTreasuryAuctionReading(
     const value = Number(latest?.offering_amt?.replaceAll(",", ""));
 
     if (!latest?.auction_date || !Number.isFinite(value)) {
-      return unavailableReading(
+      primary = unavailableReading(
         source,
         "missing-observation",
         "Treasury returned no completed auction offering amount.",
         now,
       );
+    } else {
+      primary = createReading(source, value, latest.auction_date, now);
     }
-
-    return createReading(source, value, latest.auction_date, now);
   } catch (error) {
-    return unavailableReading(
+    primary = unavailableReading(
       source,
       "source-failed",
       error instanceof Error ? error.message : "Treasury auctions request failed.",
       now,
     );
   }
+
+  if (primary.freshness === "fresh") return primary;
+
+  const fallback = await fetchTreasuryDirectAuctionFallback(source, now, fetcher);
+  if (
+    fallback &&
+    (!primary.observationDate ||
+      (fallback.observationDate !== null && fallback.observationDate > primary.observationDate))
+  ) {
+    return fallback;
+  }
+
+  return primary;
 }
 
 export async function fetchTreasuryReadings(

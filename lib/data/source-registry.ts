@@ -100,7 +100,9 @@ function nasdaq(input: PublicSourceInput): IndicatorSourceDefinition {
   };
 }
 
-function polymarket(input: PublicSourceInput): IndicatorSourceDefinition {
+function polymarket(
+  input: PublicSourceInput & { sourceUrl?: string },
+): IndicatorSourceDefinition {
   return {
     ...input,
     provider: "Polymarket Gamma API",
@@ -110,7 +112,7 @@ function polymarket(input: PublicSourceInput): IndicatorSourceDefinition {
     calculation: input.calculation ?? "latest",
     transformation: input.transformation ?? "Normalized probability of the leading decision direction",
     revisionPolicy: "Prediction-market prices change continuously. Dated reviews retain the distribution and retrieval timestamp available at review time.",
-    sourceUrl: `https://polymarket.com/event/${input.seriesId}`,
+    sourceUrl: input.sourceUrl ?? `https://polymarket.com/event/${input.seriesId}`,
     adapter: "polymarket",
     integration: "active",
   };
@@ -162,7 +164,7 @@ export const INDICATOR_SOURCE_REGISTRY: readonly IndicatorSourceDefinition[] = [
     calculation: "latest",
     transformation: "Treasury General Account closing balance",
     revisionPolicy: "Daily Treasury Statement records can be corrected. Preserve the retrieved value and timestamp in dated reviews.",
-    staleAfterDays: 4,
+    staleAfterDays: 6,
     sourceUrl: "https://fiscaldata.treasury.gov/datasets/daily-treasury-statement/operating-cash-balance",
     adapter: "treasury",
     integration: "active",
@@ -188,20 +190,32 @@ export const INDICATOR_SOURCE_REGISTRY: readonly IndicatorSourceDefinition[] = [
     integration: "active",
     featured: true,
   },
-  fred({ id: "liquidity-on-rrp", pillarId: "liquidity", indicator: "ON RRP", seriesId: "RRPONTSYD", frequency: "daily", unit: "USD billions", format: "usd-billions", staleAfterDays: 4, featured: true }),
+  fred({ id: "liquidity-on-rrp", pillarId: "liquidity", indicator: "ON RRP", seriesId: "RRPONTSYD", frequency: "daily", unit: "USD billions", format: "usd-billions", staleAfterDays: 6, featured: true }),
   fred({ id: "liquidity-bank-reserves", pillarId: "liquidity", indicator: "Bank reserves", seriesId: "WRESBAL", frequency: "weekly", unit: "USD millions", format: "usd-millions-to-trillions", staleAfterDays: 10 }),
   fred({ id: "liquidity-broad-usd", pillarId: "liquidity", indicator: "Broad USD", seriesId: "DTWEXBGS", frequency: "daily", unit: "Index Jan 2006=100", format: "index", staleAfterDays: 4 }),
   fred({ id: "liquidity-financial-conditions", pillarId: "liquidity", indicator: "Financial conditions", seriesId: "NFCI", frequency: "weekly", unit: "Standard deviations", staleAfterDays: 10 }),
 
   mapped({ id: "rates-fed-funds-path", pillarId: "rates", indicator: "Fed funds path", provider: "CME Group FedWatch / licensed futures feed", providerShort: "Market data", classification: "licensed-market-data", frequency: "daily", unit: "Probability / implied rate", sourceUrl: "https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html", integration: "licensed", staleAfterDays: 2, transformation: "Fed-funds futures probabilities by meeting" }),
-  polymarket({ id: "rates-polymarket-september-fed", pillarId: "rates", indicator: "Sep Fed decision", seriesId: "fed-decision-in-september-762", frequency: "daily", unit: "Normalized probability", format: "percent", staleAfterDays: 2, featured: true, transformation: "Normalized cut, hold, and hike probabilities from the displayed September 2026 outcome brackets" }),
-  fred({ id: "rates-2y", pillarId: "rates", indicator: "2Y yield", seriesId: "DGS2", frequency: "daily", unit: "Percent", format: "percent", staleAfterDays: 4, featured: true }),
-  fred({ id: "rates-10y", pillarId: "rates", indicator: "10Y yield", seriesId: "DGS10", frequency: "daily", unit: "Percent", format: "percent", staleAfterDays: 4, featured: true }),
-  fred({ id: "rates-real-10y", pillarId: "rates", indicator: "10Y real yield", seriesId: "DFII10", frequency: "daily", unit: "Percent", format: "percent", staleAfterDays: 4, featured: true }),
+  polymarket({
+    id: "rates-polymarket-september-fed",
+    pillarId: "rates",
+    indicator: "Next Fed decision",
+    seriesId: "auto:next-fed-decision",
+    sourceUrl: "https://polymarket.com/predictions/fed-rates",
+    frequency: "daily",
+    unit: "Normalized probability",
+    format: "percent",
+    staleAfterDays: 2,
+    featured: true,
+    transformation: "Normalized cut, hold, and hike probabilities for the upcoming FOMC decision",
+  }),
+  fred({ id: "rates-2y", pillarId: "rates", indicator: "2Y yield", seriesId: "DGS2", frequency: "daily", unit: "Percent", format: "percent", staleAfterDays: 6, featured: true }),
+  fred({ id: "rates-10y", pillarId: "rates", indicator: "10Y yield", seriesId: "DGS10", frequency: "daily", unit: "Percent", format: "percent", staleAfterDays: 6, featured: true }),
+  fred({ id: "rates-real-10y", pillarId: "rates", indicator: "10Y real yield", seriesId: "DFII10", frequency: "daily", unit: "Percent", format: "percent", staleAfterDays: 6, featured: true }),
   fred({ id: "rates-2s10s", pillarId: "rates", indicator: "2s10s", seriesId: "T10Y2Y", frequency: "daily", unit: "Percentage points", format: "percent", staleAfterDays: 4 }),
   mapped({ id: "rates-term-premium", pillarId: "rates", indicator: "Term premium", provider: "Federal Reserve Bank of New York", providerShort: "NY Fed", classification: "primary-public", frequency: "daily", unit: "Percent", sourceUrl: "https://www.newyorkfed.org/research/data_indicators/term-premia-tabs", staleAfterDays: 5, format: "percent", transformation: "Adrian-Crump-Moench 10-year term-premium estimate" }),
 
-  bls({ id: "inflation-core-cpi", pillarId: "inflation", indicator: "Core CPI", seriesId: "CUSR0000SA0L1E", frequency: "monthly", unit: "12-month percent change", format: "percent", calculation: "year-over-year-percent", transformation: "Change from the same month one year ago", staleAfterDays: 45, featured: true, active: true }),
+  bls({ id: "inflation-core-cpi", pillarId: "inflation", indicator: "Core CPI", seriesId: "CUSR0000SA0L1E", frequency: "monthly", unit: "12-month percent change", format: "percent", calculation: "year-over-year-percent", transformation: "Change from the same month one year ago", staleAfterDays: 60, featured: true, active: true }),
   bea({ id: "inflation-core-pce", pillarId: "inflation", indicator: "Core PCE", seriesId: "NIPA-T20804-Line25", frequency: "monthly", unit: "12-month percent change", format: "percent", calculation: "year-over-year-percent", transformation: "Change in the Core PCE price index from the same month one year ago", staleAfterDays: 60, featured: true }),
   bls({ id: "inflation-ppi", pillarId: "inflation", indicator: "PPI", seriesId: "WPSFD4", frequency: "monthly", unit: "Index Nov 2009=100", format: "index", staleAfterDays: 45 }),
   bls({ id: "inflation-shelter", pillarId: "inflation", indicator: "Shelter", seriesId: "CUSR0000SAH1", frequency: "monthly", unit: "Index 1982-84=100", format: "index", staleAfterDays: 45 }),
@@ -222,11 +236,11 @@ export const INDICATOR_SOURCE_REGISTRY: readonly IndicatorSourceDefinition[] = [
   bls({ id: "labor-quits", pillarId: "labor", indicator: "Quits", seriesId: "JTS000000000000000QUR", frequency: "monthly", unit: "Rate", format: "percent", staleAfterDays: 50 }),
   bls({ id: "labor-temporary-help", pillarId: "labor", indicator: "Temporary help", seriesId: "CES6056132001", frequency: "monthly", unit: "Thousands of persons", format: "thousands-to-millions", staleAfterDays: 45 }),
 
-  fred({ id: "credit-hy-spreads", pillarId: "credit", indicator: "HY spreads", seriesId: "BAMLH0A0HYM2", frequency: "daily", unit: "Percent", format: "percent", staleAfterDays: 4, featured: true }),
+  fred({ id: "credit-hy-spreads", pillarId: "credit", indicator: "HY spreads", seriesId: "BAMLH0A0HYM2", frequency: "daily", unit: "Percent", format: "percent", staleAfterDays: 6, featured: true }),
   fred({ id: "credit-ig-spreads", pillarId: "credit", indicator: "IG spreads", seriesId: "BAMLC0A0CM", frequency: "daily", unit: "Percent", format: "percent", staleAfterDays: 4 }),
   mapped({ id: "credit-default-outlook", pillarId: "credit", indicator: "Default outlook", provider: "Moody's / S&P Global", providerShort: "Credit research", classification: "licensed-market-data", frequency: "monthly", unit: "Percent", format: "percent", sourceUrl: "https://www.spglobal.com/ratings/en/", integration: "licensed", staleAfterDays: 45 }),
   fred({ id: "credit-lending-standards", pillarId: "credit", indicator: "Lending standards", seriesId: "DRTSCILM", frequency: "quarterly", unit: "Net percent", format: "percent", staleAfterDays: 120 }),
-  nasdaq({ id: "credit-regional-banks", pillarId: "credit", indicator: "Regional banks", seriesId: "KRE/SPY", frequency: "daily", unit: "20-session relative return", format: "percent", staleAfterDays: 3, featured: true, transformation: "KRE versus SPY over 20 common trading sessions" }),
+  nasdaq({ id: "credit-regional-banks", pillarId: "credit", indicator: "Regional banks", seriesId: "KRE/SPY", frequency: "daily", unit: "20-session relative return", format: "percent", staleAfterDays: 6, featured: true, transformation: "KRE versus SPY over 20 common trading sessions" }),
   fred({ id: "credit-funding-stress", pillarId: "credit", indicator: "Funding stress", seriesId: "SOFR", frequency: "daily", unit: "Percent", format: "percent", staleAfterDays: 4, transformation: "SOFR level and dislocation versus policy corridor" }),
 
   mapped({ id: "earnings-forward-eps", pillarId: "earnings", indicator: "Forward EPS", provider: "Licensed consensus-estimates provider", providerShort: "Consensus", classification: "licensed-market-data", frequency: "weekly", unit: "Index earnings", sourceUrl: "https://insight.factset.com/earnings-insight", integration: "licensed", staleAfterDays: 10 }),
@@ -236,22 +250,22 @@ export const INDICATOR_SOURCE_REGISTRY: readonly IndicatorSourceDefinition[] = [
   mapped({ id: "earnings-equity-risk-premium", pillarId: "earnings", indicator: "Equity risk premium", provider: "Derived from consensus earnings and Treasury yields", providerShort: "Derived", classification: "licensed-market-data", frequency: "daily", unit: "Percentage points", format: "percent", sourceUrl: "https://pages.stern.nyu.edu/~adamodar/", integration: "licensed", staleAfterDays: 3, transformation: "Forward earnings yield less risk-free yield" }),
   mapped({ id: "earnings-fcf-yield", pillarId: "earnings", indicator: "FCF yield", provider: "Licensed fundamentals provider", providerShort: "Fundamentals", classification: "licensed-market-data", frequency: "daily", unit: "Percent", format: "percent", sourceUrl: "https://www.sec.gov/edgar/search/", integration: "licensed", staleAfterDays: 10 }),
 
-  nasdaq({ id: "breadth-equal-weight", pillarId: "breadth", indicator: "Equal weight", seriesId: "RSP/SPY", frequency: "daily", unit: "20-session relative return", format: "percent", staleAfterDays: 3, featured: true, transformation: "RSP versus SPY over 20 common trading sessions" }),
+  nasdaq({ id: "breadth-equal-weight", pillarId: "breadth", indicator: "Equal weight", seriesId: "RSP/SPY", frequency: "daily", unit: "20-session relative return", format: "percent", staleAfterDays: 6, featured: true, transformation: "RSP versus SPY over 20 common trading sessions" }),
   mapped({ id: "breadth-above-200d", pillarId: "breadth", indicator: "% above 200D", provider: "Licensed exchange breadth feed", providerShort: "Market data", classification: "licensed-market-data", frequency: "daily", unit: "Percent", format: "percent", sourceUrl: "https://www.nyse.com/market-data", integration: "licensed", staleAfterDays: 2 }),
   mapped({ id: "breadth-advance-decline", pillarId: "breadth", indicator: "Advance-decline", provider: "Licensed exchange breadth feed", providerShort: "Market data", classification: "licensed-market-data", frequency: "daily", unit: "Cumulative issues", sourceUrl: "https://www.nyse.com/market-data", integration: "licensed", staleAfterDays: 2 }),
   mapped({ id: "breadth-new-highs-lows", pillarId: "breadth", indicator: "New highs / lows", provider: "Licensed exchange breadth feed", providerShort: "Market data", classification: "licensed-market-data", frequency: "daily", unit: "Issue count", sourceUrl: "https://www.nyse.com/market-data", integration: "licensed", staleAfterDays: 2 }),
-  nasdaq({ id: "breadth-small-large", pillarId: "breadth", indicator: "Small vs large", seriesId: "IWM/SPY", frequency: "daily", unit: "20-session relative return", format: "percent", staleAfterDays: 3, featured: true, transformation: "IWM versus SPY over 20 common trading sessions" }),
-  nasdaq({ id: "breadth-cyclicals-defensives", pillarId: "breadth", indicator: "Cyclicals vs defensives", seriesId: "XLI/XLP", frequency: "daily", unit: "20-session relative return", format: "percent", staleAfterDays: 3, featured: true, transformation: "XLI versus XLP over 20 common trading sessions" }),
+  nasdaq({ id: "breadth-small-large", pillarId: "breadth", indicator: "Small vs large", seriesId: "IWM/SPY", frequency: "daily", unit: "20-session relative return", format: "percent", staleAfterDays: 6, featured: true, transformation: "IWM versus SPY over 20 common trading sessions" }),
+  nasdaq({ id: "breadth-cyclicals-defensives", pillarId: "breadth", indicator: "Cyclicals vs defensives", seriesId: "XLI/XLP", frequency: "daily", unit: "20-session relative return", format: "percent", staleAfterDays: 6, featured: true, transformation: "XLI versus XLP over 20 common trading sessions" }),
 
   mapped({ id: "positioning-vix-curve", pillarId: "positioning", indicator: "VIX curve", provider: "Cboe Global Markets", providerShort: "Cboe", classification: "licensed-market-data", frequency: "daily", unit: "Index / spread", sourceUrl: "https://www.cboe.com/tradable_products/vix/", integration: "licensed", staleAfterDays: 2 }),
   mapped({ id: "positioning-put-call", pillarId: "positioning", indicator: "Put / call", provider: "Cboe Global Markets", providerShort: "Cboe", classification: "primary-public", frequency: "daily", unit: "Ratio", sourceUrl: "https://www.cboe.com/us/options/market_statistics/", staleAfterDays: 3 }),
   mapped({ id: "positioning-aaii", pillarId: "positioning", indicator: "AAII", provider: "American Association of Individual Investors", providerShort: "AAII", classification: "manual-research", frequency: "weekly", unit: "Percent", format: "percent", sourceUrl: "https://www.aaii.com/sentimentsurvey", staleAfterDays: 10 }),
-  mapped({ id: "positioning-fund-flows", pillarId: "positioning", indicator: "Fund flows", provider: "Investment Company Institute", providerShort: "ICI", classification: "primary-public", frequency: "weekly", unit: "USD millions", sourceUrl: "https://www.ici.org/research/stats/flows", staleAfterDays: 14 }),
+  mapped({ id: "positioning-fund-flows", pillarId: "positioning", indicator: "Fund flows", provider: "Investment Company Institute", providerShort: "ICI", classification: "primary-public", frequency: "weekly", unit: "USD millions", sourceUrl: "https://www.ici.org/research/stats/combined_flows", integration: "active", transformation: "Weekly domestic equity mutual fund net flows plus ETF net issuance, shown in Overview", staleAfterDays: 14 }),
   mapped({ id: "positioning-cta", pillarId: "positioning", indicator: "CTA positioning", provider: "Licensed systematic-strategy research", providerShort: "Positioning", classification: "licensed-market-data", frequency: "daily", unit: "Exposure estimate", sourceUrl: "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm", integration: "licensed", staleAfterDays: 3 }),
   mapped({ id: "positioning-cftc", pillarId: "positioning", indicator: "CFTC futures", provider: "U.S. Commodity Futures Trading Commission", providerShort: "CFTC", classification: "primary-public", frequency: "weekly", unit: "Contracts", sourceUrl: "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm", staleAfterDays: 10 }),
   fred({ id: "growth-industrial-production-yoy", pillarId: "growth", indicator: "Industrial production YoY (growth proxy)", seriesId: "INDPRO", frequency: "monthly", unit: "Percent YoY", format: "percent", calculation: "year-over-year-percent", transformation: "Industrial production versus the same month last year; not total GDP", staleAfterDays: 75, featured: true }),
   fred({ id: "earnings-reported-profits-yoy", pillarId: "earnings", indicator: "Reported corporate profits YoY (earnings proxy)", seriesId: "CP", frequency: "quarterly", unit: "Percent YoY", format: "percent", calculation: "year-over-year-percent", transformation: "BEA economy-wide after-tax profits versus the same quarter last year; not forward index EPS", staleAfterDays: 200, featured: true }),
-  fred({ id: "positioning-vix", pillarId: "positioning", indicator: "VIX (risk-sentiment proxy)", seriesId: "VIXCLS", frequency: "daily", unit: "Index", format: "index", transformation: "Cboe VIX daily close via FRED; expected volatility, not investor holdings", staleAfterDays: 5, featured: true }),
+  fred({ id: "positioning-vix", pillarId: "positioning", indicator: "VIX (risk-sentiment proxy)", seriesId: "VIXCLS", frequency: "daily", unit: "Index", format: "index", transformation: "Cboe VIX daily close via FRED; expected volatility, not investor holdings", staleAfterDays: 6, featured: true }),
 ];
 
 export const FEATURED_SOURCE_DEFINITIONS = INDICATOR_SOURCE_REGISTRY.filter((source) => source.featured);

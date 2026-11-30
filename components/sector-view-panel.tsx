@@ -15,10 +15,10 @@ function signed(value: number | null) {
 }
 
 function scoreColor(score: number | null) {
-  if (score === null) return "#718096";
-  if (score >= 60) return "#3dd6a0";
-  if (score <= 40) return "#ff6b6b";
-  return "#f2c14e";
+  if (score === null) return "var(--tm-ink-muted)";
+  if (score >= 60) return "var(--tm-positive)";
+  if (score <= 40) return "var(--tm-danger)";
+  return "var(--tm-warning)";
 }
 
 export function SectorViewPanel() {
@@ -46,9 +46,12 @@ export function SectorViewPanel() {
     <section className="sector-view">
       <div className="mb-8">
         <div>
-          <p className="mb-2 text-[10px] font-extrabold tracking-[0.2em] text-primary">{t("sectors.eyebrow").toUpperCase()}</p>
-          <h2 className="font-display text-4xl tracking-[-0.04em] sm:text-5xl">{t("sectors.title")}</h2>
-          <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">{t("sectors.description")}</p>
+          <p className="tm-mono mb-2 inline-flex items-center gap-2 text-[10.5px] font-medium uppercase tracking-[0.12em] text-[var(--tm-ink-muted)]">
+            <span className="eyebrow-dot" aria-hidden="true" />
+            {t("sectors.eyebrow")}
+          </p>
+          <h2 className="font-display text-3xl font-semibold tracking-[-0.032em] text-[var(--tm-ink)] sm:text-4xl">{t("sectors.title")}</h2>
+          <p className="mt-3 max-w-3xl text-[14px] leading-relaxed text-[var(--tm-ink-secondary)]">{t("sectors.description")}</p>
         </div>
       </div>
 

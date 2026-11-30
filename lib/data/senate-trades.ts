@@ -539,7 +539,7 @@ function unavailableDataset(options: {
 async function fetchOfficialRoster(fetcher: typeof fetch) {
   const response = await fetcher(OFFICIAL_ROSTER_URL, {
     headers: { Accept: "application/xml", "User-Agent": "macro-environment-monitor/0.1" },
-    signal: AbortSignal.timeout(8_000),
+    signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) throw new Error(`Official Senate roster returned ${response.status}.`);
   return parseOfficialSenateRoster(await response.text());
@@ -565,7 +565,7 @@ async function fetchFmpPages(options: {
     url.searchParams.set("apikey", options.apiKey);
     const response = await options.fetcher(url, {
       headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(20_000),
     });
     const body = await response.text();
     if (!response.ok) {

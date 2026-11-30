@@ -1,6 +1,22 @@
 import type { DailyInsightStore } from "./cache";
 
+export const MARKET_NEWS_ACTIVE_CACHE_KEY = "market-news:v1:active";
 export const MARKET_NEWS_LATEST_CACHE_KEY = "market-news:v1:latest";
+export const MARKET_NEWS_TTL_SECONDS = 6 * 60 * 60;
+export const MARKET_NEWS_TTL_MS = MARKET_NEWS_TTL_SECONDS * 1000;
+
+const LATEST_TTL_SECONDS = 8 * 24 * 60 * 60;
+
+export function marketNewsExpiresAt(generatedAt: string): string {
+  return new Date(Date.parse(generatedAt) + MARKET_NEWS_TTL_MS).toISOString();
+}
+
+export function isMarketNewsFresh(
+  feed: Pick<MarketNewsFeed, "generatedAt">,
+  now: Date,
+): boolean {
+  return Date.parse(feed.generatedAt) + MARKET_NEWS_TTL_MS > now.getTime();
+}
 
 export type MarketNewsItem = {
   id: string;
@@ -20,18 +36,28 @@ export type MarketNewsItem = {
 
 export type MarketNewsFeed = {
   generatedAt: string;
+  model?: string;
   items: MarketNewsItem[];
 };
 
 export type MarketNewsResponse = {
   feed: MarketNewsFeed;
-  cache: { backend: "redis"; status: "hit" };
+  cache: {
+    backend: "redis" | "none";
+    status: "hit" | "stale" | "generated";
+    expiresAt?: string;
+  };
 };
 
 export class MarketNewsError extends Error {
   constructor(
     message: string,
-    readonly code: "configuration-required" | "feed-unavailable" | "invalid-feed",
+    readonly code:
+      | "configuration-required"
+      | "feed-unavailable"
+      | "invalid-feed"
+      | "generation-failed"
+      | "rate-limited",
   ) {
     super(message);
     this.name = "MarketNewsError";
@@ -104,16 +130,99 @@ export function validateMarketNewsFeed(value: unknown): MarketNewsFeed {
     };
   });
 
-  return { generatedAt: new Date(generatedAt).toISOString(), items };
+  const model =
+    typeof feed.model === "string" && feed.model.trim()
+      ? feed.model.trim()
+      : undefined;
+
+  return {
+    generatedAt: new Date(generatedAt).toISOString(),
+    ...(model ? { model } : {}),
+    items,
+  };
 }
 
-export async function loadMarketNews(options: { store?: DailyInsightStore }): Promise<MarketNewsResponse> {
-  if (!options.store) {
-    throw new MarketNewsError("REDIS_URL is required for market news.", "configuration-required");
+export async function loadMarketNews(options: {
+  store?: DailyInsightStore;
+  now?: Date;
+  generate?: () => Promise<MarketNewsFeed>;
+}): Promise<MarketNewsResponse> {
+  const now = options.now ?? new Date();
+  if (!options.store && !options.generate) {
+    throw new MarketNewsError(
+      "REDIS_URL and GEMINI_API_KEY are required for market news.",
+      "configuration-required",
+    );
   }
-  const value = await options.store.get<unknown>(MARKET_NEWS_LATEST_CACHE_KEY);
-  if (!value) {
-    throw new MarketNewsError("No market-news feed has been published yet.", "feed-unavailable");
+
+  let staleFeed: MarketNewsFeed | null = null;
+  if (options.store) {
+    const activeRaw = await options.store.get<unknown>(MARKET_NEWS_ACTIVE_CACHE_KEY);
+    const fromLatestKey = activeRaw === null;
+    const raw = fromLatestKey
+      ? await options.store.get<unknown>(MARKET_NEWS_LATEST_CACHE_KEY)
+      : activeRaw;
+
+    if (raw) {
+      const validated = validateMarketNewsFeed(raw);
+      if (isMarketNewsFresh(validated, now)) {
+        if (fromLatestKey) {
+          const remainingTtlSeconds = Math.max(
+            1,
+            Math.ceil((Date.parse(validated.generatedAt) + MARKET_NEWS_TTL_MS - now.getTime()) / 1000),
+          );
+          await options.store.set(MARKET_NEWS_ACTIVE_CACHE_KEY, validated, remainingTtlSeconds);
+        }
+        return {
+          feed: validated,
+          cache: {
+            backend: options.store.backend,
+            status: "hit",
+            expiresAt: marketNewsExpiresAt(validated.generatedAt),
+          },
+        };
+      }
+      staleFeed = validated;
+    }
   }
-  return { feed: validateMarketNewsFeed(value), cache: { backend: "redis", status: "hit" } };
+
+  if (options.generate) {
+    try {
+      const generated = validateMarketNewsFeed(await options.generate());
+      if (options.store) {
+        await Promise.all([
+          options.store.set(MARKET_NEWS_ACTIVE_CACHE_KEY, generated, MARKET_NEWS_TTL_SECONDS),
+          options.store.set(MARKET_NEWS_LATEST_CACHE_KEY, generated, LATEST_TTL_SECONDS),
+        ]);
+      }
+      return {
+        feed: generated,
+        cache: {
+          backend: options.store ? options.store.backend : "none",
+          status: "generated",
+          expiresAt: marketNewsExpiresAt(generated.generatedAt),
+        },
+      };
+    } catch (error) {
+      if (staleFeed && options.store) {
+        return {
+          feed: staleFeed,
+          cache: { backend: options.store.backend, status: "stale" },
+        };
+      }
+      throw error;
+    }
+  }
+
+  if (staleFeed && options.store) {
+    return {
+      feed: staleFeed,
+      cache: { backend: options.store.backend, status: "hit" },
+    };
+  }
+
+  throw new MarketNewsError(
+    "No market-news feed has been published yet.",
+    "feed-unavailable",
+  );
 }

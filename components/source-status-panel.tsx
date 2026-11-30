@@ -82,8 +82,11 @@ export function SourceStatusPanel() {
     <section className="mb-8" aria-labelledby="authoritative-snapshot-title">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="mb-2 text-[9px] font-extrabold tracking-[0.2em] text-[#6f7d78]">{t("source.eyebrow").toUpperCase()}</p>
-          <h3 id="authoritative-snapshot-title" className="font-display text-3xl">{t("source.title")}</h3>
+          <p className="tm-mono mb-2 inline-flex items-center gap-2 text-[10.5px] font-medium uppercase tracking-[0.12em] text-[var(--tm-ink-muted)]">
+            <span className="eyebrow-dot" aria-hidden="true" />
+            {t("source.eyebrow")}
+          </p>
+          <h3 id="authoritative-snapshot-title" className="font-display text-2xl font-semibold tracking-[-0.03em] text-[var(--tm-ink)]">{t("source.title")}</h3>
         </div>
         <div className="flex items-center gap-2">
           {payload && (
@@ -134,35 +137,35 @@ export function SourceStatusPanel() {
       {payload && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {payload.readings.map((reading) => (
-            <Card key={reading.id} className="border-[#d9ddd7] bg-[#fbfaf6] shadow-none">
+            <Card key={reading.id} className="rounded-2xl border-[var(--tm-border)] bg-[var(--tm-surface)] shadow-none">
               <CardHeader className="space-y-0 pb-3">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-[9px] font-extrabold tracking-[0.13em] text-[#738079]">{reading.providerShort.toUpperCase()}</p>
-                    <CardTitle className="mt-1.5 text-sm font-semibold">{reading.indicator}</CardTitle>
+                    <p className="tm-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--tm-ink-muted)]">{reading.providerShort}</p>
+                    <CardTitle className="mt-1.5 text-sm font-medium text-[var(--tm-ink)]">{reading.indicator}</CardTitle>
                   </div>
-                  <Badge className={cn("border text-[8px] shadow-none", freshnessClasses(reading))}>
+                  <Badge className={cn("tm-mono border text-[9px] shadow-none", freshnessClasses(reading))}>
                     {reading.errorCode === "configuration-required" ? t("source.keyRequired") : reading.freshness === "fresh" ? t("common.fresh") : reading.freshness === "stale" ? t("common.stale") : t("common.unavailable")}
                   </Badge>
                 </div>
               </CardHeader>
               <CardContent>
-                <p className={cn("font-display text-3xl tracking-[-0.04em]", reading.freshness === "unavailable" && "text-lg text-[#8a5a51]")}>
+                <p className={cn("tm-mono text-2xl font-semibold tracking-tight text-[var(--tm-ink)]", reading.freshness === "unavailable" && "text-base text-[var(--tm-danger)]")}>
                   {reading.displayValue}
                 </p>
-                <p className="mt-1 min-h-8 text-[9px] leading-4 text-[#74817b]">
+                <p className="mt-1.5 min-h-8 text-[11px] leading-4 text-[var(--tm-ink-secondary)]">
                   {reading.errorMessage ?? reading.transformation}
                 </p>
-                <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#e1e3df] pt-3 text-[9px] text-[#74817b]">
-                  <span className="flex items-center gap-1.5">
-                    {reading.freshness === "fresh" ? <CheckCircle2 className="size-3" /> : reading.freshness === "stale" ? <Clock3 className="size-3" /> : <Server className="size-3" />}
+                <div className="mt-4 flex items-center justify-between gap-2 border-t border-[var(--tm-border)] pt-3 text-[10px] text-[var(--tm-ink-muted)]">
+                  <span className="tm-mono flex items-center gap-1.5">
+                    {reading.freshness === "fresh" ? <CheckCircle2 className="size-3 text-[var(--tm-positive)]" /> : reading.freshness === "stale" ? <Clock3 className="size-3 text-[var(--tm-warning)]" /> : <Server className="size-3 text-[var(--tm-danger)]" />}
                     {reading.errorCode === "configuration-required" ? credentialLabel(reading) : formatDate(reading.observationDate, intlLocale, t("common.noObservation"))}
                   </span>
                   <a
                     href={reading.sourceUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-semibold text-[#175f47] hover:underline"
+                    className="inline-flex items-center gap-1 font-medium text-[var(--tm-accent)] hover:underline"
                     aria-label={t("source.openFor", { indicator: reading.indicator })}
                   >
                     {t("common.source")} <ExternalLink className="size-3" />

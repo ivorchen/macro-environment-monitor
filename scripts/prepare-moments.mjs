@@ -27,7 +27,7 @@ try {
   for(const key of ['market-insight','market-news']) {
     if(!snapshot.responses[key].ok) throw new Error(`${key} is unavailable. Verify the app and Redis before retrying; no images generated.`);
   }
-  for(const endpoint of endpoints){const body=snapshot.responses[endpoint].body;if(body.status==='unavailable'||body.freshness==='stale')warnings.push(`${endpoint}: ${body.status==='unavailable'?'unavailable':'stale'}`);}
+  for(const endpoint of endpoints){const body=snapshot.responses[endpoint].body;if(body.status==='unavailable'||body.status==='stale'||body.freshness==='stale')warnings.push(`${endpoint}: ${body.status==='unavailable'?'unavailable':'stale'}`);}
   const insight=snapshot.responses['market-insight'].body.insight;
   const feed=snapshot.responses['market-news'].body.feed;
   if(insight?.reportDate!==date)warnings.push('Insight is not dated today');
