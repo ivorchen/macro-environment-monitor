@@ -310,25 +310,13 @@ textarea {
 
 @media (max-width: 900px) {
   .macro-topbar .nav-pills {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    align-items: stretch;
-    width: 100%;
-    border-radius: 14px;
-  }
-
-  .macro-topbar .nav-pills > [role="tab"] {
-    min-width: 0;
-    min-height: 36px;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    text-align: center;
+    display: none;
   }
 }
 
-@media (max-width: 480px) {
-  .macro-topbar .nav-pills {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (width > 900px) {
+  .workspace-nav-mobile {
+    display: none;
   }
 }
 

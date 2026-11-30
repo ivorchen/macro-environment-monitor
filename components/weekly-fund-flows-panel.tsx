@@ -13,6 +13,9 @@ import {
 } from "@/lib/data/fund-flows";
 import { useI18n } from "@/lib/i18n";
 import { cacheExpiresAt, useAutoRefresh } from "@/lib/use-auto-refresh";
+import { useChartSize } from "@/lib/use-chart-size";
+
+const PADDING = { top: 20, right: 22, bottom: 34, left: 52 };
 
 const COPY = {
   en: {
@@ -148,25 +151,30 @@ export function WeeklyFundFlowsPanel() {
   );
   const latest = weeks.at(-1) ?? null;
   const trailing = useMemo(() => trailingFourWeekSums(weeks), [weeks]);
+  const { ref: chartRef, width, height } = useChartSize(260);
   const chart = useMemo(() => {
     if (!weeks.some((week) => week.domestic !== null)) return null;
     const first = Date.parse(`${weeks[0].weekEnding}T00:00:00Z`);
     const last = Date.parse(`${weeks.at(-1)!.weekEnding}T00:00:00Z`);
     const range = Math.max(1, last - first);
-    const x = (date: string) =>
-      52 + ((Date.parse(`${date}T00:00:00Z`) - first) / range) * 926;
+    const plotWidth = width - PADDING.left - PADDING.right;
+    const plotHeight = height - PADDING.top - PADDING.bottom;
+    const x = (date: string) => {
+      const fraction = first === last ? 0.5 : (Date.parse(`${date}T00:00:00Z`) - first) / range;
+      return PADDING.left + fraction * plotWidth;
+    };
     const max = Math.max(
       ...weeks.map((week) => Math.abs(week.domestic ?? 0)),
       1,
     );
-    const y = (value: number) => 20 + ((max - value) / (2 * max)) * 206;
+    const y = (value: number) => PADDING.top + ((max - value) / (2 * max)) * plotHeight;
     return {
       x,
       y,
       zero: y(0),
-      width: Math.max(8, Math.min(34, (926 / weeks.length) * 0.55)),
+      barWidth: Math.min(34, (plotWidth / weeks.length) * 0.55),
     };
-  }, [weeks]);
+  }, [weeks, width, height]);
   const metric = (label: string, value: number | null) => (
     <div className="rounded-xl border border-[var(--tm-border)] bg-[var(--tm-recessed)] p-3.5">
       <p className="tm-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--tm-ink-muted)]">
@@ -283,19 +291,19 @@ export function WeeklyFundFlowsPanel() {
                 </div>
               </div>
               {chart && (
-                <div className="mt-4 overflow-x-auto rounded-2xl border border-[var(--tm-border)] bg-[var(--tm-recessed)] p-2 sm:p-4">
+                <div ref={chartRef} className="mt-4 rounded-2xl border border-[var(--tm-border)] bg-[var(--tm-recessed)] p-2 sm:p-4">
                   <p className="tm-mono mb-2 text-[10px] font-medium text-[var(--tm-ink-secondary)]">
                     {copy.chart}
                   </p>
                   <svg
-                    viewBox="0 0 1000 260"
-                    className="min-w-[680px]"
+                    viewBox={`0 0 ${width} ${height}`}
+                    className="block h-auto w-full"
                     role="img"
                     aria-label={copy.chart}
                   >
                     <line
-                      x1="52"
-                      x2="978"
+                      x1={PADDING.left}
+                      x2={width - PADDING.right}
                       y1={chart.zero}
                       y2={chart.zero}
                       stroke="var(--tm-border-strong)"
@@ -304,9 +312,9 @@ export function WeeklyFundFlowsPanel() {
                       week.domestic === null ? null : (
                         <rect
                           key={week.weekEnding}
-                          x={chart.x(week.weekEnding) - chart.width / 2}
+                          x={chart.x(week.weekEnding) - chart.barWidth / 2}
                           y={Math.min(chart.zero, chart.y(week.domestic))}
-                          width={chart.width}
+                          width={chart.barWidth}
                           height={Math.abs(chart.y(week.domestic) - chart.zero)}
                           rx="2"
                           fill={week.domestic >= 0 ? "var(--tm-positive)" : "var(--tm-warning)"}
@@ -315,12 +323,12 @@ export function WeeklyFundFlowsPanel() {
                         </rect>
                       ),
                     )}
-                    <text x="52" y="252" fontSize="10" className="tm-mono" fill="var(--tm-ink-muted)">
+                    <text x={PADDING.left} y={height - 8} fontSize="10" className="tm-mono" fill="var(--tm-ink-muted)">
                       {dateLabel(weeks[0].weekEnding, intlLocale)}
                     </text>
                     <text
-                      x="978"
-                      y="252"
+                      x={width - PADDING.right}
+                      y={height - 8}
                       textAnchor="end"
                       fontSize="10"
                       className="tm-mono"

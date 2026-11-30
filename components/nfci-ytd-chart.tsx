@@ -10,9 +10,8 @@ import type { NfciPoint, NfciYtdResponse } from "@/lib/data/nfci";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import { cacheExpiresAt, useAutoRefresh } from "@/lib/use-auto-refresh";
+import { useChartSize } from "@/lib/use-chart-size";
 
-const CHART_WIDTH = 1000;
-const CHART_HEIGHT = 260;
 const PADDING = { top: 18, right: 24, bottom: 30, left: 44 };
 
 function signed(value: number | null, digits = 2) {
@@ -28,7 +27,7 @@ function shortDate(value: string, locale: string) {
   }).format(new Date(`${value}T00:00:00Z`));
 }
 
-function chartGeometry(points: readonly NfciPoint[]) {
+function chartGeometry(points: readonly NfciPoint[], width: number, height: number) {
   if (!points.length) return null;
   const values = points.map((point) => point.value);
   const minimum = Math.min(0, ...values);
@@ -36,8 +35,8 @@ function chartGeometry(points: readonly NfciPoint[]) {
   const span = Math.max(0.2, maximum - minimum);
   const yMin = minimum - span * 0.12;
   const yMax = maximum + span * 0.12;
-  const plotWidth = CHART_WIDTH - PADDING.left - PADDING.right;
-  const plotHeight = CHART_HEIGHT - PADDING.top - PADDING.bottom;
+  const plotWidth = width - PADDING.left - PADDING.right;
+  const plotHeight = height - PADDING.top - PADDING.bottom;
   const x = (index: number) => PADDING.left + (points.length === 1 ? plotWidth / 2 : index / (points.length - 1) * plotWidth);
   const y = (value: number) => PADDING.top + (yMax - value) / (yMax - yMin) * plotHeight;
   return {
@@ -78,7 +77,8 @@ export function NfciYtdChart() {
     expiresAt: cacheExpiresAt(payload?.generatedAt),
   });
 
-  const geometry = useMemo(() => chartGeometry(payload?.points ?? []), [payload?.points]);
+  const { ref: chartRef, width, height } = useChartSize(260);
+  const geometry = useMemo(() => chartGeometry(payload?.points ?? [], width, height), [payload?.points, width, height]);
   const statistics = payload?.statistics;
 
   return (
@@ -164,17 +164,17 @@ export function NfciYtdChart() {
                 ))}
               </div>
 
-              <div className="overflow-x-auto rounded-2xl border border-[#e0e3de] bg-white/35 p-2 sm:p-4">
+              <div ref={chartRef} className="rounded-2xl border border-[#e0e3de] bg-white/35 p-2 sm:p-4">
                 <svg
-                  viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
-                  className="min-w-[680px]"
+                  viewBox={`0 0 ${width} ${height}`}
+                  className="block h-auto w-full"
                   role="img"
                   aria-label={t("nfci.aria", { year: payload.year })}
                 >
-                  <line x1={PADDING.left} x2={CHART_WIDTH - PADDING.right} y1={geometry.zeroY} y2={geometry.zeroY} stroke="var(--tm-border-strong)" strokeDasharray="7 6" />
+                  <line x1={PADDING.left} x2={width - PADDING.right} y1={geometry.zeroY} y2={geometry.zeroY} stroke="var(--tm-border-strong)" strokeDasharray="7 6" />
                   <text x={PADDING.left - 8} y={geometry.zeroY + 3} textAnchor="end" fontSize="10" className="tm-mono" fill="var(--tm-ink-muted)">0</text>
                   <text x={PADDING.left - 8} y={PADDING.top + 4} textAnchor="end" fontSize="10" className="tm-mono" fill="var(--tm-ink-muted)">{geometry.yMax.toFixed(2)}</text>
-                  <text x={PADDING.left - 8} y={CHART_HEIGHT - PADDING.bottom} textAnchor="end" fontSize="10" className="tm-mono" fill="var(--tm-ink-muted)">{geometry.yMin.toFixed(2)}</text>
+                  <text x={PADDING.left - 8} y={height - PADDING.bottom} textAnchor="end" fontSize="10" className="tm-mono" fill="var(--tm-ink-muted)">{geometry.yMin.toFixed(2)}</text>
                   <path d={geometry.path} fill="none" stroke="var(--tm-accent)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
                   {payload.points.map((point, index) => (
                     <circle
@@ -191,8 +191,8 @@ export function NfciYtdChart() {
                       <title>{`${shortDate(point.date, intlLocale)} · ${point.value.toFixed(3)} · FRED`}</title>
                     </circle>
                   ))}
-                  <text x={PADDING.left} y={CHART_HEIGHT - 8} fontSize="10" className="tm-mono" fill="var(--tm-ink-muted)">{shortDate(payload.points[0].date, intlLocale)}</text>
-                  <text x={CHART_WIDTH - PADDING.right} y={CHART_HEIGHT - 8} textAnchor="end" fontSize="10" className="tm-mono" fill="var(--tm-ink-muted)">{shortDate(statistics.latest.date, intlLocale)}</text>
+                  <text x={PADDING.left} y={height - 8} fontSize="10" className="tm-mono" fill="var(--tm-ink-muted)">{shortDate(payload.points[0].date, intlLocale)}</text>
+                  <text x={width - PADDING.right} y={height - 8} textAnchor="end" fontSize="10" className="tm-mono" fill="var(--tm-ink-muted)">{shortDate(statistics.latest.date, intlLocale)}</text>
                 </svg>
               </div>
 

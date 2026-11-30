@@ -64,16 +64,24 @@ export function WhatIfSliders({
       <div className="overflow-hidden rounded-2xl border border-[var(--tm-border)] bg-[var(--tm-surface)]">
         {/* Baseline & Reset Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--tm-border)] p-5">
-          <div>
-            <p className="tm-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--tm-ink-muted)]">
+          <div className="w-full min-w-0 sm:w-auto">
+            <p
+              id="what-if-baseline-label"
+              className="tm-mono text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--tm-ink-muted)]"
+            >
               {t("tm.whatIf.baselineSource")}
             </p>
-            <div className="mt-2 inline-flex flex-wrap gap-1 rounded-full border border-[var(--tm-border)] bg-[var(--tm-mat)] p-1">
+            <div
+              role="group"
+              aria-labelledby="what-if-baseline-label"
+              className="mt-2 grid gap-1 rounded-xl border border-[var(--tm-border)] bg-[var(--tm-mat)] p-1 sm:inline-grid sm:grid-flow-col sm:rounded-full"
+            >
               <button
                 type="button"
+                aria-pressed={baselineMode === "week"}
                 onClick={() => onChangeBaselineMode("week")}
                 className={cn(
-                  "rounded-full border px-3 py-1 text-xs font-medium transition-all",
+                  "min-h-10 min-w-0 rounded-lg border px-3 py-1 text-left text-xs font-medium transition-all sm:min-h-0 sm:rounded-full sm:text-center",
                   baselineMode === "week"
                     ? "border-[var(--tm-border-strong)] bg-[var(--tm-pill-active)] text-[var(--tm-ink)] shadow-xs"
                     : "border-transparent text-[var(--tm-ink-muted)] hover:text-[var(--tm-ink)]",
@@ -83,9 +91,10 @@ export function WhatIfSliders({
               </button>
               <button
                 type="button"
+                aria-pressed={baselineMode === "live"}
                 onClick={() => onChangeBaselineMode("live")}
                 className={cn(
-                  "rounded-full border px-3 py-1 text-xs font-medium transition-all",
+                  "min-h-10 min-w-0 rounded-lg border px-3 py-1 text-left text-xs font-medium transition-all sm:min-h-0 sm:rounded-full sm:text-center",
                   baselineMode === "live"
                     ? "border-[var(--tm-border-strong)] bg-[var(--tm-pill-active)] text-[var(--tm-ink)] shadow-xs"
                     : "border-transparent text-[var(--tm-ink-muted)] hover:text-[var(--tm-ink)]",

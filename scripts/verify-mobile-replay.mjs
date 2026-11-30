@@ -9,6 +9,7 @@ try {
     ...devices["iPhone SE"],
     viewport: { width: 320, height: 640 },
   });
+  const desktop = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const replayErrors = [];
   page.on("pageerror", (error) => replayErrors.push(error.message));
   page.on("crash", () => replayErrors.push("WebKit page crashed"));
@@ -25,21 +26,88 @@ try {
     });
   });
 
-  for (const path of ["/", "/time-machine"]) {
-    await page.goto(new URL(path, baseUrl).href);
-    const tabList = page.locator(".macro-topbar [role=tablist]");
-    await tabList.waitFor();
-    const fits = await tabList.evaluate((list) => {
-      const header = list.closest(".macro-topbar-inner");
-      const bounds = list.getBoundingClientRect();
+  const routes = [
+    {
+      path: "/",
+      initial: "Overview",
+      alternate: "Indicators",
+      labels: ["Overview", "Indicators", "Sectors", "Senate trades"],
+    },
+    {
+      path: "/time-machine",
+      initial: "Crisis Replay",
+      alternate: "What-If Lab",
+      labels: ["Crisis Replay", "What-If Lab", "Historical Analogs", "Regime Card Studio"],
+    },
+  ];
+
+  const navigationButton = (target, label) =>
+    target.getByRole("button", { name: `Primary navigation: ${label}`, exact: true });
+
+  const waitForNavigation = async (target, label) => {
+    await navigationButton(target, label).waitFor();
+    await target.getByRole("tabpanel", { name: label, exact: true }).waitFor();
+  };
+
+  for (const route of routes) {
+    await desktop.goto(new URL(route.path, baseUrl).href);
+    const desktopTabs = desktop.locator('.macro-topbar [role="tablist"]');
+    await desktopTabs.waitFor();
+    assert.equal(await desktopTabs.isVisible(), true, `Desktop tablist should remain visible on ${route.path}`);
+
+    await page.goto(new URL(route.path, baseUrl).href);
+    const mobileTabs = page.locator('.macro-topbar [role="tablist"]');
+    await waitForNavigation(page, route.initial);
+    assert.equal(await mobileTabs.isVisible(), false, `Mobile tablist should be hidden on ${route.path}`);
+
+    const headerFits = await page.locator(".macro-topbar-inner").evaluate((header) => {
+      const bounds = header.getBoundingClientRect();
       return header.scrollWidth <= header.clientWidth &&
-        list.scrollWidth <= list.clientWidth &&
-        [...list.querySelectorAll('[role="tab"]')].every((tab) => {
-          const rect = tab.getBoundingClientRect();
-          return rect.left >= bounds.left && rect.right <= bounds.right;
-        });
+        bounds.left >= 0 && bounds.right <= window.innerWidth;
     });
-    assert.ok(fits, `All header controls should fit at 320px on ${path}`);
+    assert.ok(headerFits, `Header controls should fit at 320px on ${route.path}`);
+
+    await navigationButton(page, route.initial).tap();
+    const menu = page.getByRole("menu");
+    await menu.waitFor();
+    const menuItems = menu.getByRole("menuitemradio");
+    assert.equal(
+      await menuItems.count(),
+      route.labels.length,
+      `Mobile navigation should have exactly four choices on ${route.path}`,
+    );
+    for (const label of route.labels) {
+      assert.equal(
+        await menu.getByRole("menuitemradio", { name: label, exact: true }).count(),
+        1,
+        `Mobile navigation should include ${label} on ${route.path}`,
+      );
+    }
+    const menuFits = await menu.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      return bounds.left >= 0 && bounds.right <= window.innerWidth &&
+        bounds.top >= 0 && bounds.bottom <= window.innerHeight;
+    });
+    assert.ok(menuFits, `Mobile navigation menu should fit at 320px on ${route.path}`);
+    assert.equal(
+      await menu.getByRole("menuitemradio", { name: route.initial, exact: true }).getAttribute("aria-checked"),
+      "true",
+      `Initial mobile navigation item should be checked on ${route.path}`,
+    );
+
+    await menu.getByRole("menuitemradio", { name: route.alternate, exact: true }).tap();
+    await menu.waitFor({ state: "hidden" });
+    await waitForNavigation(page, route.alternate);
+    await navigationButton(page, route.alternate).tap();
+    await menu.waitFor();
+    assert.equal(
+      await menu.getByRole("menuitemradio", { name: route.alternate, exact: true }).getAttribute("aria-checked"),
+      "true",
+      `Alternate mobile navigation item should be checked on ${route.path}`,
+    );
+    await menu.getByRole("menuitemradio", { name: route.initial, exact: true }).tap();
+    await menu.waitFor({ state: "hidden" });
+    await waitForNavigation(page, route.initial);
   }
 
   const slider = page.getByRole("slider");

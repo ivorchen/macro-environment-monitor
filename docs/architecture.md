@@ -32,7 +32,7 @@ Public / Keyed APIs                     Gemini API (GEMINI_API_KEY)
 ## Frontend architecture
 
 - **Entrypoint**: [app/layout.tsx](../app/layout.tsx) sets `metadataBase` from `APP_URL` (defaulting to `http://localhost:3000`), sets the circular `MM` favicon (`/favicon.svg?v=2`), and injects a pre-hydration theme script reading `macro-monitor-theme-v1` (`"light" | "dark" | "auto"`). [app/page.tsx](../app/page.tsx) wraps `<MacroDashboard />` in `<I18nProvider>`.
-- **Shell & navigation**: [components/macro-dashboard.tsx](../components/macro-dashboard.tsx) provides the Gallery Monochrome Chrome top navigation (plus `/time-machine` link, 3-state theme switcher, and trilingual selector) and four `<TabsContent>` views. Both workspaces lay out header tabs in a wrapping grid on narrow screens. The AI Insight and Market News panels use `lib/use-auto-refresh.ts` when their six-hour caches expire. If the expiry stays unchanged, a visible panel retries every 15 minutes.
+- **Shell & navigation**: [components/macro-dashboard.tsx](../components/macro-dashboard.tsx) provides the Gallery Monochrome Chrome top navigation (plus `/time-machine` link, 3-state theme switcher, and trilingual selector) and four `<TabsContent>` views. Both workspaces use a menu icon to open their section dropdown at widths up to 900 px and use inline tabs on wider screens. The AI Insight and Market News panels use `lib/use-auto-refresh.ts` when their six-hour caches expire. If the expiry stays unchanged, a visible panel retries every 15 minutes.
   1. `overview`:
      - Headline `macro-risk-v2-alpha` regime score card + 9-pillar Weekly Scorecard (`applyRiskScoreToPillars`) paired 1:1 with `<WeeklyDeltaPanel />` (changes from the previous ISO week, counting only pillars with scores in both weeks)
      - `<AiMarketInsightPanel />` (reads/triggers `/api/market-insight`, 6-hour Gemini cache, expands detailed analysis in place)
@@ -41,6 +41,7 @@ Public / Keyed APIs                     Gemini API (GEMINI_API_KEY)
      - `<NfciYtdChart />` (reads `/api/financial-conditions/nfci`, Radix Gallery year selector)
      - `<PrimeBookPanel />` (reads `/api/positioning/prime-book`, Radix Gallery provider selector)
      - `<WeeklyFundFlowsPanel />` (reads `/api/fund-flows`) + `<FlowBreadthPanel />` (reads `/api/flow-breadth`)
+     - The NFCI, positioning, and weekly fund flow plots size their axes to the available card width so the full date range and axis labels stay visible on phones.
      - `<EconomicCalendarPanel />` (reads `/api/economic-calendar`) + `<ReleaseRevisionPanel />` (reads `/api/release-revisions`)
      - Observation notes dialog persisted in `localStorage` under `macro-monitor-state-v1`
   2. `indicators`:

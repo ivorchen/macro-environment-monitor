@@ -9,10 +9,9 @@ import { GallerySelect } from "@/components/ui/gallery-select";
 import { PRIME_BOOK_RANGES, type PrimeBookPoint, type PrimeBookRange, type PrimeBookResponse } from "@/lib/data/prime-book";
 import { useI18n } from "@/lib/i18n";
 import { cacheExpiresAt, useAutoRefresh } from "@/lib/use-auto-refresh";
+import { useChartSize } from "@/lib/use-chart-size";
 import { cn } from "@/lib/utils";
 
-const WIDTH = 1000;
-const HEIGHT = 280;
 const PAD = { top: 22, right: 24, bottom: 34, left: 48 };
 
 const COPY = {
@@ -64,17 +63,18 @@ function dateLabel(value: string, locale: string) {
     .format(new Date(`${value}T00:00:00Z`));
 }
 
-function geometry(points: readonly PrimeBookPoint[]) {
+function geometry(points: readonly PrimeBookPoint[], width: number, height: number) {
   if (!points.length) return null;
   const allValues = points.flatMap((point) => SERIES.map(({ key }) => point[key]).filter((value): value is number => typeof value === "number"));
   if (!allValues.length) return null;
   const min = Math.min(...allValues);
   const max = Math.max(...allValues);
   const span = Math.max(0.2, max - min);
-  const yMin = Math.max(0, min - span * 0.12);
-  const yMax = max + span * 0.12;
-  const plotWidth = WIDTH - PAD.left - PAD.right;
-  const plotHeight = HEIGHT - PAD.top - PAD.bottom;
+  const axisPadding = span * 0.12;
+  const yMin = min < 0 ? min - axisPadding : Math.max(0, min - axisPadding);
+  const yMax = max + axisPadding;
+  const plotWidth = width - PAD.left - PAD.right;
+  const plotHeight = height - PAD.top - PAD.bottom;
   const x = (index: number) => PAD.left + (points.length === 1 ? plotWidth / 2 : index / (points.length - 1) * plotWidth);
   const y = (value: number) => PAD.top + (yMax - value) / (yMax - yMin) * plotHeight;
   return { x, y, yMin, yMax };
@@ -111,7 +111,8 @@ export function PrimeBookPanel() {
     expiresAt: cacheExpiresAt(payload?.generatedAt),
   });
 
-  const chart = useMemo(() => geometry(payload?.points ?? []), [payload?.points]);
+  const { ref: chartRef, width, height } = useChartSize(280);
+  const chart = useMemo(() => geometry(payload?.points ?? [], width, height), [payload?.points, width, height]);
   const isPublicFormPf = payload?.sourceMode === "public-form-pf";
   const metricCards = payload ? [
     { label: isPublicFormPf ? copy.publicGross : copy.gross, summary: payload.metrics.grossLeverage },
@@ -176,16 +177,16 @@ export function PrimeBookPanel() {
                   </div>
                 ))}
               </div>
-              <div className="mt-4 overflow-x-auto rounded-2xl border border-[var(--tm-border)] bg-[var(--tm-recessed)] p-2 sm:p-4">
+              <div ref={chartRef} className="mt-4 rounded-2xl border border-[var(--tm-border)] bg-[var(--tm-recessed)] p-2 sm:p-4">
                 <div className="tm-mono mb-2 flex flex-wrap gap-4 text-[10px] font-medium text-[var(--tm-ink-secondary)]">{SERIES.map(({ key, color }) => <span key={key} className="flex items-center gap-1.5"><i className="h-0.5 w-5" style={{ backgroundColor: color }} />{key === "gross_leverage" ? (isPublicFormPf ? copy.publicGross : copy.gross) : key === "net_leverage" ? (isPublicFormPf ? copy.publicNet : copy.net) : copy.ratio}</span>)}</div>
-                <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="min-w-[680px]" role="img" aria-label={`${isPublicFormPf ? copy.publicTitle : copy.title}: ${copy.exact}`}>
-                  {[0, .5, 1].map((fraction) => { const value = chart.yMin + (chart.yMax - chart.yMin) * fraction; const y = chart.y(value); return <g key={fraction}><line x1={PAD.left} x2={WIDTH - PAD.right} y1={y} y2={y} stroke="var(--tm-border)" /><text x={PAD.left - 8} y={y + 3} textAnchor="end" fontSize="10" className="tm-mono" fill="var(--tm-ink-muted)">{value.toFixed(2)}</text></g>; })}
+                <svg viewBox={`0 0 ${width} ${height}`} className="block h-auto w-full" role="img" aria-label={`${isPublicFormPf ? copy.publicTitle : copy.title}: ${copy.exact}`}>
+                  {[0, .5, 1].map((fraction) => { const value = chart.yMin + (chart.yMax - chart.yMin) * fraction; const y = chart.y(value); return <g key={fraction}><line x1={PAD.left} x2={width - PAD.right} y1={y} y2={y} stroke="var(--tm-border)" /><text x={PAD.left - 8} y={y + 3} textAnchor="end" fontSize="10" className="tm-mono" fill="var(--tm-ink-muted)">{value.toFixed(2)}</text></g>; })}
                   {SERIES.map(({ key, color }) => {
                     const eligible = payload.points.map((point, index) => ({ point, index, value: point[key] })).filter((item): item is { point: PrimeBookPoint; index: number; value: number } => typeof item.value === "number");
                     const path = eligible.map((item, index) => `${index ? "L" : "M"}${chart.x(item.index).toFixed(2)},${chart.y(item.value).toFixed(2)}`).join(" ");
                     return <g key={key}><path d={path} fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />{eligible.map(({ point, index, value }) => <circle key={point.date} cx={chart.x(index)} cy={chart.y(value)} r="3" fill={color} tabIndex={0} aria-label={`${dateLabel(point.date, intlLocale)}: ${value.toFixed(3)}`}><title>{`${dateLabel(point.date, intlLocale)} · ${value.toFixed(3)}x · ${payload.provider}`}</title></circle>)}</g>;
                   })}
-                  <text x={PAD.left} y={HEIGHT - 8} fontSize="10" fill="#708079">{dateLabel(payload.points[0].date, intlLocale)}</text><text x={WIDTH - PAD.right} y={HEIGHT - 8} textAnchor="end" fontSize="10" fill="#708079">{dateLabel(payload.points.at(-1)!.date, intlLocale)}</text>
+                  <text x={PAD.left} y={height - 8} fontSize="10" fill="#708079">{dateLabel(payload.points[0].date, intlLocale)}</text><text x={width - PAD.right} y={height - 8} textAnchor="end" fontSize="10" fill="#708079">{dateLabel(payload.points.at(-1)!.date, intlLocale)}</text>
                 </svg>
               </div>
               <div className="mt-3 flex flex-wrap items-start justify-between gap-3 text-[9px] leading-4 text-[#7b8882]">

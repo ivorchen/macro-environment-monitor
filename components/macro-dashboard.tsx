@@ -21,12 +21,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeSwitcher } from "@/components/theme-switcher";
+import { WorkspaceNavigation } from "@/components/workspace-navigation";
 import { MarketSnapshotPanel } from "@/components/market-snapshot-panel";
 import { NfciYtdChart } from "@/components/nfci-ytd-chart";
 import { PrimeBookPanel } from "@/components/prime-book-panel";
 import { WeeklyFundFlowsPanel } from "@/components/weekly-fund-flows-panel";
 import { Separator } from "@/components/ui/separator";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SourceStatusPanel } from "@/components/source-status-panel";
 import { SenateTradesPanel } from "@/components/senate-trades-panel";
@@ -41,6 +42,13 @@ import {
 import { applyRiskScoreToPillars, type RiskScoreResponse, type RiskZone } from "@/lib/risk-score";
 import { cn } from "@/lib/utils";
 import { useI18n, type MessageKey } from "@/lib/i18n";
+
+const DASHBOARD_NAVIGATION = [
+  { value: "overview", label: "nav.overview" },
+  { value: "indicators", label: "nav.indicators" },
+  { value: "sectors", label: "nav.sectors" },
+  { value: "senate", label: "nav.senate" },
+] as const;
 
 function scoreTone(score: Score) {
   if (score > 0) return "positive";
@@ -201,32 +209,12 @@ export function MacroDashboard() {
                 </span>
               </button>
 
-              <TabsList className="nav-pills h-auto max-w-full bg-[var(--tm-mat)] p-[3px] shadow-none">
-                <TabsTrigger
-                  value="overview"
-                  className="rounded-full border border-transparent px-3 py-1.5 text-[12.5px] font-medium text-[var(--tm-ink-secondary)] shadow-none transition-all hover:text-[var(--tm-ink)] data-[state=active]:border-[var(--tm-border-strong)] data-[state=active]:bg-[var(--tm-pill-active)] data-[state=active]:text-[var(--tm-ink)] data-[state=active]:shadow-xs"
-                >
-                  {t("nav.overview")}
-                </TabsTrigger>
-                <TabsTrigger
-                  value="indicators"
-                  className="rounded-full border border-transparent px-3 py-1.5 text-[12.5px] font-medium text-[var(--tm-ink-secondary)] shadow-none transition-all hover:text-[var(--tm-ink)] data-[state=active]:border-[var(--tm-border-strong)] data-[state=active]:bg-[var(--tm-pill-active)] data-[state=active]:text-[var(--tm-ink)] data-[state=active]:shadow-xs"
-                >
-                  {t("nav.indicators")}
-                </TabsTrigger>
-                <TabsTrigger
-                  value="sectors"
-                  className="rounded-full border border-transparent px-3 py-1.5 text-[12.5px] font-medium text-[var(--tm-ink-secondary)] shadow-none transition-all hover:text-[var(--tm-ink)] data-[state=active]:border-[var(--tm-border-strong)] data-[state=active]:bg-[var(--tm-pill-active)] data-[state=active]:text-[var(--tm-ink)] data-[state=active]:shadow-xs"
-                >
-                  {t("nav.sectors")}
-                </TabsTrigger>
-                <TabsTrigger
-                  value="senate"
-                  className="rounded-full border border-transparent px-3 py-1.5 text-[12.5px] font-medium text-[var(--tm-ink-secondary)] shadow-none transition-all hover:text-[var(--tm-ink)] data-[state=active]:border-[var(--tm-border-strong)] data-[state=active]:bg-[var(--tm-pill-active)] data-[state=active]:text-[var(--tm-ink)] data-[state=active]:shadow-xs"
-                >
-                  {t("nav.senate")}
-                </TabsTrigger>
-              </TabsList>
+              <WorkspaceNavigation
+                options={DASHBOARD_NAVIGATION}
+                value={activeTab}
+                onValueChange={setActiveTab}
+                tabClassName="px-3 py-1.5 text-[12.5px]"
+              />
 
               <div className="flex max-w-full flex-wrap items-center gap-1.5">
                 <Link

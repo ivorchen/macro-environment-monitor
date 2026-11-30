@@ -16,7 +16,8 @@ import {
 
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeSwitcher } from "@/components/theme-switcher";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { WorkspaceNavigation } from "@/components/workspace-navigation";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { NfciYtdResponse } from "@/lib/data/nfci";
 import type { IndicatorApiResponse } from "@/lib/data/types";
@@ -47,6 +48,13 @@ import { RegimeCardExporter } from "./regime-card-exporter";
 import { WhatIfSliders } from "./what-if-sliders";
 
 import { selectWhatIfBaseline } from "@/lib/time-machine/what-if-baseline";
+
+const TIME_MACHINE_NAVIGATION = [
+  { value: "replay", label: "tm.tab.replay", icon: History },
+  { value: "what-if", label: "tm.tab.whatIf", icon: SlidersHorizontal },
+  { value: "analogs", label: "tm.tab.analogs", icon: Activity },
+  { value: "card", label: "tm.tab.card", icon: ImageDown },
+] as const;
 
 function buildLiveSnapshotInputs(
   indicators: IndicatorApiResponse | null,
@@ -324,38 +332,13 @@ export function TimeMachineWorkspace() {
                 </span>
               </Link>
 
-              {/* Single Unified Segmented Nav */}
               {status === "ready" && (
-                <TabsList className="nav-pills h-auto max-w-full bg-[var(--tm-mat)] p-[3px] shadow-none">
-                  <TabsTrigger
-                    value="replay"
-                    className="gap-1.5 whitespace-nowrap rounded-full border border-transparent px-2.5 py-1 text-[12px] font-medium text-[var(--tm-ink-secondary)] shadow-none transition-all hover:text-[var(--tm-ink)] data-[state=active]:border-[var(--tm-border-strong)] data-[state=active]:bg-[var(--tm-pill-active)] data-[state=active]:text-[var(--tm-ink)] data-[state=active]:shadow-xs"
-                  >
-                    <History className="size-3.5" />
-                    {t("tm.tab.replay")}
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="what-if"
-                    className="gap-1.5 whitespace-nowrap rounded-full border border-transparent px-2.5 py-1 text-[12px] font-medium text-[var(--tm-ink-secondary)] shadow-none transition-all hover:text-[var(--tm-ink)] data-[state=active]:border-[var(--tm-border-strong)] data-[state=active]:bg-[var(--tm-pill-active)] data-[state=active]:text-[var(--tm-ink)] data-[state=active]:shadow-xs"
-                  >
-                    <SlidersHorizontal className="size-3.5" />
-                    {t("tm.tab.whatIf")}
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="analogs"
-                    className="gap-1.5 whitespace-nowrap rounded-full border border-transparent px-2.5 py-1 text-[12px] font-medium text-[var(--tm-ink-secondary)] shadow-none transition-all hover:text-[var(--tm-ink)] data-[state=active]:border-[var(--tm-border-strong)] data-[state=active]:bg-[var(--tm-pill-active)] data-[state=active]:text-[var(--tm-ink)] data-[state=active]:shadow-xs"
-                  >
-                    <Activity className="size-3.5" />
-                    {t("tm.tab.analogs")}
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="card"
-                    className="gap-1.5 whitespace-nowrap rounded-full border border-transparent px-2.5 py-1 text-[12px] font-medium text-[var(--tm-ink-secondary)] shadow-none transition-all hover:text-[var(--tm-ink)] data-[state=active]:border-[var(--tm-border-strong)] data-[state=active]:bg-[var(--tm-pill-active)] data-[state=active]:text-[var(--tm-ink)] data-[state=active]:shadow-xs"
-                  >
-                    <ImageDown className="size-3.5" />
-                    {t("tm.tab.card")}
-                  </TabsTrigger>
-                </TabsList>
+                <WorkspaceNavigation
+                  options={TIME_MACHINE_NAVIGATION}
+                  value={activeTab}
+                  onValueChange={setActiveTab}
+                  tabClassName="gap-1.5 px-2.5 py-1 text-[12px]"
+                />
               )}
 
               {/* Right Utility Bar */}
