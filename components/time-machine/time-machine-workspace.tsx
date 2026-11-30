@@ -176,21 +176,28 @@ export function TimeMachineWorkspace() {
   const snapshots = useMemo(() => payload?.dataset.snapshots ?? [], [payload]);
   const selectedSnapshot = snapshots[selectedIndex] ?? snapshots.at(-1) ?? null;
 
+  const encodedState = encodeTimeMachineState({
+    view: activeTab,
+    week: selectedSnapshot?.weekEndDate,
+    baseline: baselineMode,
+    preset: activePreset,
+    overrides,
+  });
+  const sharePath = encodedState ? `/time-machine?${encodedState}` : "/time-machine";
+
   useEffect(() => {
-    if (status !== "ready" || !selectedSnapshot || typeof window === "undefined") return;
-    const encoded = encodeTimeMachineState({
-      view: activeTab,
-      week: selectedSnapshot.weekEndDate,
-      baseline: baselineMode,
-      preset: activePreset,
-      overrides,
-    });
-    const nextUrl = encoded ? `/time-machine?${encoded}` : "/time-machine";
-    const currentUrl = `${window.location.pathname}${window.location.search}`;
-    if (currentUrl !== nextUrl) {
-      window.history.replaceState(null, "", nextUrl);
-    }
-  }, [activePreset, activeTab, baselineMode, overrides, selectedSnapshot, status]);
+    if (status !== "ready" || !selectedSnapshot) return;
+
+    // Replay and scrubbing can change weeks faster than WebKit allows history writes.
+    const timer = window.setTimeout(() => {
+      const currentPath = `${window.location.pathname}${window.location.search}`;
+      if (currentPath !== sharePath) {
+        window.history.replaceState(null, "", sharePath);
+      }
+    }, 500);
+
+    return () => window.clearTimeout(timer);
+  }, [selectedSnapshot, sharePath, status]);
 
   useEffect(() => {
     if (status !== "ready" || snapshots.length === 0) return;
@@ -288,13 +295,13 @@ export function TimeMachineWorkspace() {
   const handleCopyShareLink = useCallback(async () => {
     if (typeof window === "undefined") return;
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(new URL(sharePath, window.location.href).href);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
       // Clipboard optional in non-secure contexts
     }
-  }, []);
+  }, [sharePath]);
 
   return (
     <TooltipProvider>
@@ -319,7 +326,7 @@ export function TimeMachineWorkspace() {
 
               {/* Single Unified Segmented Nav */}
               {status === "ready" && (
-                <TabsList className="nav-pills h-auto max-w-full overflow-x-auto bg-[var(--tm-mat)] p-[3px] shadow-none">
+                <TabsList className="nav-pills h-auto max-w-full bg-[var(--tm-mat)] p-[3px] shadow-none">
                   <TabsTrigger
                     value="replay"
                     className="gap-1.5 whitespace-nowrap rounded-full border border-transparent px-2.5 py-1 text-[12px] font-medium text-[var(--tm-ink-secondary)] shadow-none transition-all hover:text-[var(--tm-ink)] data-[state=active]:border-[var(--tm-border-strong)] data-[state=active]:bg-[var(--tm-pill-active)] data-[state=active]:text-[var(--tm-ink)] data-[state=active]:shadow-xs"
@@ -352,7 +359,7 @@ export function TimeMachineWorkspace() {
               )}
 
               {/* Right Utility Bar */}
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex max-w-full flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={handleCopyShareLink}
@@ -368,10 +375,11 @@ export function TimeMachineWorkspace() {
                 </button>
                 <Link
                   href="/"
-                  className="ctrl-pill hidden sm:inline-flex"
+                  className="ctrl-pill"
+                  aria-label={t("tm.backToMonitor")}
                 >
-                  <ArrowLeft className="size-3.5" />
-                  <span>{t("tm.backToMonitor")}</span>
+                  <ArrowLeft className="size-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">{t("tm.backToMonitor")}</span>
                 </Link>
                 <ThemeSwitcher />
                 <LanguageSwitcher />

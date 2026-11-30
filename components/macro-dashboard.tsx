@@ -201,7 +201,7 @@ export function MacroDashboard() {
                 </span>
               </button>
 
-              <TabsList className="nav-pills h-auto max-w-full overflow-x-auto bg-[var(--tm-mat)] p-[3px] shadow-none">
+              <TabsList className="nav-pills h-auto max-w-full bg-[var(--tm-mat)] p-[3px] shadow-none">
                 <TabsTrigger
                   value="overview"
                   className="rounded-full border border-transparent px-3 py-1.5 text-[12.5px] font-medium text-[var(--tm-ink-secondary)] shadow-none transition-all hover:text-[var(--tm-ink)] data-[state=active]:border-[var(--tm-border-strong)] data-[state=active]:bg-[var(--tm-pill-active)] data-[state=active]:text-[var(--tm-ink)] data-[state=active]:shadow-xs"
@@ -228,9 +228,10 @@ export function MacroDashboard() {
                 </TabsTrigger>
               </TabsList>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex max-w-full flex-wrap items-center gap-1.5">
                 <Link
                   href="/time-machine"
+                  aria-label={t("nav.timeMachine")}
                   className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--tm-accent)]/35 bg-[var(--tm-accent-soft)] px-3 text-[11.5px] font-medium text-[var(--tm-accent)] transition-all hover:border-[var(--tm-accent)] active:scale-[0.96]"
                 >
                   <History className="size-3.5" aria-hidden="true" />
@@ -447,7 +448,7 @@ export function MacroDashboard() {
               </section>
 
               <div className="px-5 py-8 sm:px-8 lg:px-12">
-                <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(310px,.7fr)]">
+                <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(310px,.7fr)]">
                   <div className="xl:col-span-2">
                     <AiMarketInsightPanel />
                   </div>
@@ -473,7 +474,7 @@ export function MacroDashboard() {
                     <CardContent>
                       <div className="divide-y divide-[var(--tm-border)] border-t border-[var(--tm-border)]">
                         {pillars.map((pillar) => (
-                          <div className="grid min-h-[60px] grid-cols-[10px_minmax(90px,1fr)_minmax(164px,auto)] items-center gap-3 py-2 sm:grid-cols-[10px_minmax(120px,1fr)_176px_112px]" key={pillar.id}>
+                          <div className="grid min-h-[60px] grid-cols-[10px_minmax(0,1fr)_minmax(0,1fr)] items-center gap-3 py-2 sm:grid-cols-[10px_minmax(120px,1fr)_176px_112px]" key={pillar.id}>
                             <span
                               className="size-2 rounded-full"
                               style={{
@@ -492,7 +493,7 @@ export function MacroDashboard() {
                             <Badge
                               variant="outline"
                               className={cn(
-                                "tm-mono min-h-8 h-auto w-full justify-center whitespace-nowrap rounded-full px-3 py-1 text-center text-[11px] font-medium leading-tight shadow-none",
+                                "tm-mono min-h-8 h-auto w-full justify-center rounded-full px-3 py-1 text-center text-[11px] font-medium leading-tight whitespace-normal shadow-none sm:whitespace-nowrap",
                                 scoreClasses(pillar.score),
                               )}
                               aria-label={`${t(`pillar.${pillar.id}` as MessageKey)}: ${isLivePillar(pillar.id) ? t(pillar.score === 2 ? "score.strongPositive" : pillar.score === 1 ? "score.positive" : pillar.score === 0 ? "score.neutral" : pillar.score === -1 ? "score.negative" : "score.strongNegative") : t("common.unavailable")}`}
