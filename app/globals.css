@@ -312,6 +312,51 @@ textarea {
   .macro-topbar .nav-pills {
     display: none;
   }
+
+  .macro-topbar-inner {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .macro-topbar-inner .brand-pill {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
+  .macro-topbar-inner .brand-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .workspace-nav-actions {
+    flex: none;
+    flex-wrap: nowrap;
+    margin-inline-start: auto;
+  }
+}
+
+@media (width < 640px) {
+  .macro-topbar-inner .brand-pill {
+    padding-inline: 4px;
+  }
+
+  .workspace-nav-actions {
+    gap: 4px;
+  }
+
+  .workspace-nav-actions :is(a, button) {
+    width: 40px;
+    height: 40px;
+    justify-content: center;
+    padding-inline: 0;
+  }
+}
+
+@media (max-width: 360px) {
+  .macro-topbar-inner .brand-name {
+    display: none;
+  }
 }
 
 @media (width > 900px) {

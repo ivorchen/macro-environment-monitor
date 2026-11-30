@@ -327,22 +327,18 @@ export function TimeMachineWorkspace() {
                 aria-label={t("nav.home")}
               >
                 <span className="brand-mark" aria-hidden="true">MM</span>
-                <span className="whitespace-nowrap text-[13.5px] font-semibold tracking-[-0.015em] text-[var(--tm-ink)]">
+                <span className="brand-name whitespace-nowrap text-[13.5px] font-semibold tracking-[-0.015em] text-[var(--tm-ink)]">
                   {t("nav.timeMachine")}
                 </span>
               </Link>
 
-              {status === "ready" && (
-                <WorkspaceNavigation
-                  options={TIME_MACHINE_NAVIGATION}
-                  value={activeTab}
-                  onValueChange={setActiveTab}
-                  tabClassName="gap-1.5 px-2.5 py-1 text-[12px]"
-                />
-              )}
-
-              {/* Right Utility Bar */}
-              <div className="flex max-w-full flex-wrap items-center gap-1.5">
+              <WorkspaceNavigation
+                options={TIME_MACHINE_NAVIGATION}
+                value={activeTab}
+                onValueChange={setActiveTab}
+                tabClassName="gap-1.5 px-2.5 py-1 text-[12px]"
+                enabled={status === "ready"}
+              >
                 <button
                   type="button"
                   onClick={handleCopyShareLink}
@@ -366,7 +362,7 @@ export function TimeMachineWorkspace() {
                 </Link>
                 <ThemeSwitcher />
                 <LanguageSwitcher />
-              </div>
+              </WorkspaceNavigation>
             </div>
           </header>
 

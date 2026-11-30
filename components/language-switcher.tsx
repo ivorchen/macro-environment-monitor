@@ -31,9 +31,9 @@ export function LanguageSwitcher() {
           title={t("language.label")}
         >
           <Languages className="size-3.5 shrink-0 text-[var(--tm-ink-muted)]" aria-hidden="true" />
-          <span>{t(`language.${locale}`)}</span>
+          <span className="hidden sm:inline">{t(`language.${locale}`)}</span>
           <ChevronDown
-            className="size-3 shrink-0 text-[var(--tm-ink-muted)] transition-transform duration-150 group-data-[state=open]:rotate-180"
+            className="hidden size-3 shrink-0 text-[var(--tm-ink-muted)] transition-transform duration-150 group-data-[state=open]:rotate-180 sm:block"
             aria-hidden="true"
           />
         </button>

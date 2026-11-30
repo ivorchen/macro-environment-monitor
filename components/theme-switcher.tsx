@@ -104,7 +104,7 @@ export function ThemeSwitcher() {
       title={t(nextLabelKey)}
     >
       <span className="theme-orb" aria-hidden="true" />
-      <span>{t(currentLabelKey)}</span>
+      <span className="hidden sm:inline">{t(currentLabelKey)}</span>
     </button>
   );
 }

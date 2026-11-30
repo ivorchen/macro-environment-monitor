@@ -67,6 +67,46 @@ try {
     });
     assert.ok(headerFits, `Header controls should fit at 320px on ${route.path}`);
 
+    const headerLayout = await page.locator(".macro-topbar-inner").evaluate((header) => {
+      const brand = header.querySelector(".brand-pill");
+      const utilities = header.querySelector(".workspace-nav-actions");
+      const hamburger = header.querySelector('.workspace-nav-mobile button[aria-label^="Primary navigation:"]');
+      if (!(brand instanceof HTMLElement) || !(utilities instanceof HTMLElement) || !(hamburger instanceof HTMLElement)) {
+        return null;
+      }
+      const visibleActions = [...utilities.children].filter((child) => {
+        const element = child instanceof HTMLElement ? child : null;
+        return element !== null && element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden";
+      });
+      const centerY = (element) => {
+        const bounds = element.getBoundingClientRect();
+        return bounds.top + bounds.height / 2;
+      };
+      const innerBounds = header.getBoundingClientRect();
+      const style = getComputedStyle(header);
+      const contentRight = innerBounds.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);
+      return {
+        brandVisible: brand.getClientRects().length > 0,
+        utilitiesVisible: utilities.getClientRects().length > 0,
+        visibleActionCount: visibleActions.length,
+        centers: [centerY(brand), centerY(hamburger), ...visibleActions.map(centerY)],
+        hamburgerRight: hamburger.getBoundingClientRect().right,
+        contentRight,
+      };
+    });
+    assert.ok(headerLayout, `Mobile header should expose brand, utility actions, and hamburger on ${route.path}`);
+    assert.equal(headerLayout.brandVisible, true, `Mobile brand should be visible on ${route.path}`);
+    assert.equal(headerLayout.utilitiesVisible, true, `Mobile utility actions should be visible on ${route.path}`);
+    assert.ok(headerLayout.visibleActionCount > 0, `Mobile utility actions should contain visible controls on ${route.path}`);
+    assert.ok(
+      Math.max(...headerLayout.centers) - Math.min(...headerLayout.centers) <= 2,
+      `Mobile brand, utility actions, and hamburger should share one vertically centered row on ${route.path}`,
+    );
+    assert.ok(
+      Math.abs(headerLayout.hamburgerRight - headerLayout.contentRight) <= 1,
+      `Mobile hamburger should align to the right content edge on ${route.path}`,
+    );
+
     await navigationButton(page, route.initial).tap();
     const menu = page.getByRole("menu");
     await menu.waitFor();

@@ -200,7 +200,7 @@ export function MacroDashboard() {
                 aria-label={t("nav.home")}
               >
                 <span className="brand-mark" aria-hidden="true">MM</span>
-                <span className="text-[13.5px] font-semibold tracking-[-0.015em] text-[var(--tm-ink)]">
+                <span className="brand-name text-[13.5px] font-semibold tracking-[-0.015em] text-[var(--tm-ink)]">
                   {t("header.product")}
                 </span>
                 <span className="hidden text-[11px] tm-mono text-[var(--tm-border-strong)] sm:inline" aria-hidden="true">/</span>
@@ -214,9 +214,7 @@ export function MacroDashboard() {
                 value={activeTab}
                 onValueChange={setActiveTab}
                 tabClassName="px-3 py-1.5 text-[12.5px]"
-              />
-
-              <div className="flex max-w-full flex-wrap items-center gap-1.5">
+              >
                 <Link
                   href="/time-machine"
                   aria-label={t("nav.timeMachine")}
@@ -227,7 +225,7 @@ export function MacroDashboard() {
                 </Link>
                 <ThemeSwitcher />
                 <LanguageSwitcher />
-              </div>
+              </WorkspaceNavigation>
             </div>
           </header>
 
