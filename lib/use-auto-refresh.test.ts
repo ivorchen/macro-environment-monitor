@@ -63,3 +63,28 @@ it("retries unchanged expiry on a visible tab and reschedules when fresh data ar
     vi.useRealTimers();
   }
 });
+
+it("stops rescheduling when onRefresh unmounts the component synchronously", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-11-29T08:00:00Z"));
+  const retryMs = 60_000;
+  let unmountHook: () => void = () => {};
+  const refresh = vi.fn(() => unmountHook());
+  const { unmount } = renderHook(() =>
+    useAutoRefresh(refresh, {
+      expiresAt: new Date(Date.now() + retryMs).toISOString(),
+      fallbackIntervalMs: retryMs,
+      bufferMs: 0,
+    }),
+  );
+  unmountHook = unmount;
+  try {
+    act(() => vi.advanceTimersByTime(retryMs));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    act(() => vi.advanceTimersByTime(retryMs * 5));
+    expect(refresh).toHaveBeenCalledTimes(1);
+  } finally {
+    unmount();
+    vi.useRealTimers();
+  }
+});

@@ -82,6 +82,27 @@ describe("ICI weekly releases", () => {
     expect(partial.weeks).toContainEqual(expect.objectContaining({ domestic: 110, etfDomestic: 45, mutualDomestic: 60 }));
   });
 
+  it("skips legacy v1 cache reads when all five weekly fields are observed", async () => {
+    const store = new Map<string, unknown>();
+    const readKeys: string[] = [];
+    const cache: IndicatorDataCache = {
+      backend: "redis",
+      get: async <T>(key: string) => {
+        readKeys.push(key);
+        return (store.get(key) as T | undefined) ?? null;
+      },
+      set: async (key, value) => { store.set(key, value); },
+    };
+    const all: typeof fetch = async (url) => {
+      const value = String(url);
+      if (value.endsWith("/combined_flows")) return new Response(table(["11/18/2026"], ["100"]));
+      if (value.endsWith("/etf_flows")) return new Response(table(["11/18/2026"], ["40"]));
+      return new Response(table(["11/18/2026"], ["60"]));
+    };
+    await loadFundFlows({ cache, fetcher: all, now: new Date("2026-11-19") });
+    expect(readKeys).not.toContain("fund-flows:ici:week:2026-11-18:v1");
+  });
+
   it("returns unavailable when the combined release cannot be read", async () => {
     const result = await loadFundFlows({ fetcher: async () => new Response("Unavailable", { status: 403 }) });
     expect(result).toMatchObject({ status: "unavailable", weeks: [] });

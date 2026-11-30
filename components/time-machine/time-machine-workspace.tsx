@@ -107,12 +107,7 @@ function buildLiveSnapshotInputs(
 export function TimeMachineWorkspace() {
   const { t } = useI18n();
   const searchParams = useSearchParams();
-  const initialUrlState = useMemo(
-    () => decodeTimeMachineState(searchParams.toString()),
-    // Read initial query only on mount
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
+  const [initialUrlState] = useState(() => decodeTimeMachineState(searchParams.toString()));
 
   const [payload, setPayload] = useState<TimeMachineHistoryApiResponse | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -219,9 +214,10 @@ export function TimeMachineWorkspace() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [snapshots.length, status]);
 
-  const whatIfBaseline = selectedSnapshot
-    ? selectWhatIfBaseline(baselineMode, selectedSnapshot, liveBaseline)
-    : null;
+  const whatIfBaseline = useMemo(
+    () => (selectedSnapshot ? selectWhatIfBaseline(baselineMode, selectedSnapshot, liveBaseline) : null),
+    [baselineMode, liveBaseline, selectedSnapshot],
+  );
   const whatIfBaselineInputs = whatIfBaseline?.inputs;
 
   const evaluation = useMemo(() => {

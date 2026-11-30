@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import type { DailyInsightStore, RequestGate } from "@/lib/data/cache";
+import type { RequestGate } from "@/lib/data/cache";
 import { DEFAULT_GEMINI_MODEL } from "@/lib/data/gemini-insight";
 import { generateMarketNewsWithGemini } from "@/lib/data/gemini-news";
 import {
@@ -17,34 +17,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const globalForNews = globalThis as typeof globalThis & {
-  __macroNewsMemoryStore?: Map<string, { value: unknown; expiresAt: number }>;
   __macroGeminiNewsInFlight?: Map<string, Promise<MarketNewsFeed>>;
 };
-
-function createFallbackMemoryStore(): DailyInsightStore {
-  if (!globalForNews.__macroNewsMemoryStore) {
-    globalForNews.__macroNewsMemoryStore = new Map();
-  }
-  const map = globalForNews.__macroNewsMemoryStore;
-  return {
-    backend: "none" as unknown as "redis",
-    async get<T>(key: string) {
-      const entry = map.get(key);
-      if (!entry) return null;
-      if (Date.now() >= entry.expiresAt) {
-        map.delete(key);
-        return null;
-      }
-      return entry.value as T;
-    },
-    async set<T>(key: string, value: T, ttlSeconds: number) {
-      map.set(key, {
-        value,
-        expiresAt: Date.now() + ttlSeconds * 1000,
-      });
-    },
-  };
-}
 
 function getGeminiConfig() {
   const apiKey =
@@ -68,14 +42,18 @@ function createGeminiNewsGenerator(
     if (existing) return existing;
 
     const job = (async () => {
-      if (gate) {
-        const budget = await gate();
-        if (!budget.allowed) {
-          throw new MarketNewsError(
-            `Daily Gemini market-news quota reached (${budget.limit}/day). Try again tomorrow.`,
-            "rate-limited",
-          );
-        }
+      if (!gate) {
+        throw new MarketNewsError(
+          "Daily Gemini market-news quota is unavailable because Redis is not configured.",
+          "configuration-required",
+        );
+      }
+      const budget = await gate();
+      if (!budget.allowed) {
+        throw new MarketNewsError(
+          `Daily Gemini market-news quota reached (${budget.limit}/day). Try again tomorrow.`,
+          "rate-limited",
+        );
       }
 
       return generateMarketNewsWithGemini({
@@ -97,8 +75,7 @@ function createGeminiNewsGenerator(
 export async function GET() {
   const now = new Date();
   const { apiKey, model } = getGeminiConfig();
-  const redisStore = createRedisDailyInsightStore();
-  const store = redisStore ?? (apiKey ? createFallbackMemoryStore() : undefined);
+  const store = createRedisDailyInsightStore();
   const gate = createRedisDailyRequestGate("gemini-news", 20);
 
   try {

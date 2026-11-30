@@ -150,7 +150,7 @@ export async function loadMarketNews(options: {
   const now = options.now ?? new Date();
   if (!options.store && !options.generate) {
     throw new MarketNewsError(
-      "REDIS_URL or GEMINI_API_KEY is required for market news.",
+      "REDIS_URL and GEMINI_API_KEY are required for market news.",
       "configuration-required",
     );
   }

@@ -181,7 +181,7 @@ export async function generateMarketNewsWithGemini(options: {
           temperature: 0.2,
         },
       }),
-      signal: AbortSignal.timeout(45_000),
+      signal: AbortSignal.timeout(60_000),
     });
   } catch {
     throw new MarketNewsError(

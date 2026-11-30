@@ -69,12 +69,12 @@ export function useAutoRefresh(
       if (!Number.isFinite(expiryMs) || Date.now() >= expiryMs) triggerIfAllowed();
     };
 
-    // A failed refresh can leave expiresAt unchanged. Keep retrying until the
-    // next payload supplies a new expiry and React replaces this schedule.
+    let cancelled = false;
     let timeoutId: number;
     const schedule = (delay: number) => {
       timeoutId = window.setTimeout(() => {
         refreshIfDue();
+        if (cancelled) return;
         const remaining = expiryMs - Date.now();
         schedule(remaining > 0 ? Math.min(remaining, MAX_TIMEOUT_MS) : retryDelayMs);
       }, delay);
@@ -83,6 +83,7 @@ export function useAutoRefresh(
     document.addEventListener("visibilitychange", refreshIfDue);
 
     return () => {
+      cancelled = true;
       window.clearTimeout(timeoutId);
       document.removeEventListener("visibilitychange", refreshIfDue);
     };

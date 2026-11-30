@@ -155,7 +155,7 @@ export async function loadDailyMarketInsight(options: {
 
   if (!options.store && !options.generate) {
     throw new MarketInsightError(
-      "REDIS_URL or GEMINI_API_KEY is required for AI market insights.",
+      "REDIS_URL and GEMINI_API_KEY are required for AI market insights.",
       "configuration-required",
     );
   }

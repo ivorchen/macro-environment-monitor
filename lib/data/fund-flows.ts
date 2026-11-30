@@ -121,11 +121,13 @@ async function fetchCurrent(fetcher: typeof fetch): Promise<{ combined: ParsedWe
 
 const FLOW_FIELDS = ["domestic", "world", "bonds", "mutualDomestic", "etfDomestic"] as const;
 
-// Each provider field has its own archival key. Overlapping requests can update
-// different fields without erasing another request's successful observation.
 async function archiveWeek(cache: IndicatorDataCache, date: string, observed?: FundFlowWeek) {
   const oldKey = `fund-flows:ici:week:${date}:v1`;
-  const legacy = await cache.get<FundFlowWeek>(oldKey);
+  let legacyPromise: Promise<FundFlowWeek | null> | null = null;
+  const loadLegacy = () => {
+    legacyPromise ??= cache.get<FundFlowWeek>(oldKey);
+    return legacyPromise;
+  };
   const result: FundFlowWeek = {
     weekEnding: date, domestic: null, world: null, bonds: null, mutualDomestic: null, etfDomestic: null,
   };
@@ -136,7 +138,8 @@ async function archiveWeek(cache: IndicatorDataCache, date: string, observed?: F
       result[field] = value;
       await cache.set(key, value, 120 * 86_400);
     } else {
-      result[field] = await cache.get<number>(key) ?? legacy?.[field] ?? null;
+      const archived = await cache.get<number>(key);
+      result[field] = archived ?? (await loadLegacy())?.[field] ?? null;
     }
   }));
   return result;
