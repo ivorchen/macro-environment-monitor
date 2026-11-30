@@ -670,3 +670,126 @@ input[type="range"].tm-slider::-moz-range-thumb {
     animation-duration: 0.01ms !important;
   }
 }
+
+.site-footer {
+  padding: 32px 24px 24px;
+  background: var(--tm-bg);
+  font-family: var(--font-sans);
+}
+
+.site-footer-panel {
+  max-width: 1200px;
+  margin-inline: auto;
+  padding: clamp(26px, 4vw, 52px);
+  border: 1px solid #2b3039;
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 95% 0%, #172943 0%, transparent 54%),
+    repeating-linear-gradient(90deg, #ffffff08 0 1px, transparent 1px 48px),
+    #0c0f14;
+  color: #f3f5f8;
+}
+
+.site-footer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  align-items: end;
+  gap: clamp(28px, 6vw, 80px);
+}
+
+.site-footer-kicker,
+.site-footer-nav > p {
+  font-family: var(--font-mono);
+  color: #abb8ca;
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.site-footer-kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.site-footer-kicker span {
+  width: 20px;
+  height: 2px;
+  background: #83b7ff;
+}
+
+.site-footer-panel h2 {
+  font-family: var(--font-display);
+  color: #f3f5f8;
+  font-size: clamp(30px, 4.5vw, 54px);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -.045em;
+}
+
+.site-footer-panel h2 em {
+  color: #9ec8ff;
+  font-family: var(--font-serif);
+  font-weight: 400;
+}
+
+.site-footer-description {
+  max-width: 48ch;
+  margin-top: 16px;
+  color: #bac5d4;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.site-footer-nav > p {
+  margin-bottom: 10px;
+}
+
+.site-footer-nav a,
+.site-footer-credit a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.site-footer-nav a {
+  justify-content: space-between;
+  min-height: 46px;
+  border-top: 1px solid #ffffff26;
+  font-size: 14px;
+}
+
+.site-footer-panel a:hover {
+  color: #9ec8ff;
+}
+
+.site-footer-panel a:focus-visible {
+  outline: 2px solid #9ec8ff;
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+.site-footer-credit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px solid #ffffff26;
+  color: #bac5d4;
+  font-size: 13px;
+}
+
+.site-footer-credit strong {
+  margin-inline-start: 5px;
+  color: #f3f5f8;
+  font-weight: 600;
+}
+
+@media (max-width: 680px) {
+  .site-footer { padding: 24px 16px 16px; }
+  .site-footer-grid { grid-template-columns: 1fr; }
+}
