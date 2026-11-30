@@ -72,7 +72,8 @@ function buildContextPayload(context: GeminiInsightContext) {
     pillars: context.riskScore.components.map((component) => ({
       id: component.id,
       score: component.score,
-      weightPct: Math.round(component.weight * 100),
+      // Risk-score weights are already expressed as percentage points (10, 15, ...).
+      weightPct: Math.round(component.weight),
       observationDate: component.observationDate,
       isAlphaProxy:
         component.id === "growth" ||

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { loadReleaseRevisions } from "./release-revision";
+import { calculateReleaseRevision, loadReleaseRevisions } from "./release-revision";
 
 describe("release revisions loader", () => {
   it("returns unavailable with an actionable message when apiKey is missing", async () => {
@@ -176,5 +176,16 @@ describe("release revisions loader", () => {
       ((338.896 / 337.765 - 1) - (338.796 / 337.765 - 1)) * 100,
       6,
     );
+  });
+
+  it("compares the latest month when both vintages end in October", () => {
+    const september = { date: "2026-09-01", value: "159000" };
+    const result = calculateReleaseRevision({
+      config: { id: "payrolls", metric: "period-change", unit: "thousands of persons" },
+      priorReleaseDate: "2026-11-06", latestReleaseDate: "2026-11-12",
+      priorObservations: [september, { date: "2026-10-01", value: "159030" }],
+      latestObservations: [september, { date: "2026-10-01", value: "159040" }],
+    });
+    expect(result).toMatchObject({ revisionObservationDate: "2026-10-01", revision: 10 });
   });
 });

@@ -2,7 +2,6 @@ import type { RiskScoreComponent, WeeklyRiskBaseline } from "./risk-score";
 import type { WeeklyMacroSnapshot } from "./time-machine/types";
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
-const MIN_BASELINE_AGE_DAYS = 5;
 const PILLAR_IDS: ReadonlyArray<RiskScoreComponent["id"]> = [
   "liquidity",
   "rates",
@@ -45,12 +44,17 @@ export function selectPriorWeekBaseline(
   now: Date,
 ): WeeklyRiskBaseline | undefined {
   if (!snapshots.length) return undefined;
-  const cutoff = now.getTime() - MIN_BASELINE_AGE_DAYS * DAY_MS;
+  const targetWeek = priorIsoWeekKey(now);
   let selected: WeeklyMacroSnapshot | undefined;
   for (const snapshot of snapshots) {
     const time = Date.parse(`${snapshot.weekEndDate}T00:00:00Z`);
-    if (!Number.isNaN(time) && time <= cutoff) selected = snapshot;
+    if (
+      !Number.isNaN(time) &&
+      time <= now.getTime() &&
+      isoWeekKey(new Date(time)) === targetWeek
+    ) {
+      selected = snapshot;
+    }
   }
-  const chosen = selected ?? snapshots.at(-2);
-  return chosen ? toBaseline(chosen) : undefined;
+  return selected ? toBaseline(selected) : undefined;
 }

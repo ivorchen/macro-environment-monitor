@@ -29,6 +29,8 @@ function commonPrices(rsp: NasdaqPrice[], spy: NasdaqPrice[]) {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
+const MAX_SESSION_GAP_DAYS = 4;
+
 /** Aligns each ICI Wednesday release to the last common RSP/SPY session on or before it. */
 export function alignFlowBreadth(
   flows: FundFlowsResponse,
@@ -37,12 +39,14 @@ export function alignFlowBreadth(
 ): FlowBreadthPoint[] {
   const common = commonPrices(rsp, spy);
   return flows.weeks.map((week) => {
-    const end = common.filter((row) => row.date <= week.weekEnding).at(-1);
-    const target = Date.parse(`${week.weekEnding}T00:00:00Z`) - 7 * 86_400_000;
-    const targetDate = new Date(target).toISOString().slice(0, 10);
-    // A holiday can move the close back a few sessions, but never bridge a data gap.
-    const start = common.filter((row) => row.date <= targetDate && Date.parse(`${targetDate}T00:00:00Z`) - Date.parse(`${row.date}T00:00:00Z`) <= 4 * 86_400_000).at(-1);
-    const relative = start && end && start.rsp !== 0 && start.spy !== 0
+    const closeOnOrBefore = (target: number) => common.findLast((row) => {
+      const age = target - Date.parse(row.date);
+      return age >= 0 && age <= MAX_SESSION_GAP_DAYS * 86_400_000;
+    });
+    const weekEndMs = Date.parse(week.weekEnding);
+    const end = closeOnOrBefore(weekEndMs);
+    const start = closeOnOrBefore(weekEndMs - 7 * 86_400_000);
+    const relative = start && end && start.date < end.date
       ? ((end.rsp / start.rsp) / (end.spy / start.spy) - 1) * 100
       : null;
     return {

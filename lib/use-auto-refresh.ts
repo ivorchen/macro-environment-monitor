@@ -63,32 +63,28 @@ export function useAutoRefresh(
       callbackRef.current();
     };
 
-    const delayMs = computeNextRefreshDelayMs(expiresAt, Date.now(), bufferMs);
-    if (delayMs === null || !expiresAt) {
-      const intervalId = window.setInterval(triggerIfAllowed, fallbackIntervalMs);
-      const handleVisibility = () => {
-        if (document.visibilityState === "visible") triggerIfAllowed();
-      };
-      document.addEventListener("visibilitychange", handleVisibility);
-      return () => {
-        window.clearInterval(intervalId);
-        document.removeEventListener("visibilitychange", handleVisibility);
-      };
-    }
-
-    const expiryMs = Date.parse(expiresAt);
-    const timeoutId = window.setTimeout(triggerIfAllowed, delayMs);
-    const handleVisibility = () => {
-      if (document.visibilityState !== "visible") return;
-      if (Date.now() >= expiryMs + bufferMs) {
-        triggerIfAllowed();
-      }
+    const expiryMs = expiresAt ? Date.parse(expiresAt) + bufferMs : NaN;
+    const retryDelayMs = Math.max(MIN_RETRY_GAP_MS, fallbackIntervalMs);
+    const refreshIfDue = () => {
+      if (!Number.isFinite(expiryMs) || Date.now() >= expiryMs) triggerIfAllowed();
     };
-    document.addEventListener("visibilitychange", handleVisibility);
+
+    // A failed refresh can leave expiresAt unchanged. Keep retrying until the
+    // next payload supplies a new expiry and React replaces this schedule.
+    let timeoutId: number;
+    const schedule = (delay: number) => {
+      timeoutId = window.setTimeout(() => {
+        refreshIfDue();
+        const remaining = expiryMs - Date.now();
+        schedule(remaining > 0 ? Math.min(remaining, MAX_TIMEOUT_MS) : retryDelayMs);
+      }, delay);
+    };
+    schedule(computeNextRefreshDelayMs(expiresAt, Date.now(), bufferMs) ?? retryDelayMs);
+    document.addEventListener("visibilitychange", refreshIfDue);
 
     return () => {
       window.clearTimeout(timeoutId);
-      document.removeEventListener("visibilitychange", handleVisibility);
+      document.removeEventListener("visibilitychange", refreshIfDue);
     };
   }, [bufferMs, expiresAt, fallbackIntervalMs]);
 }

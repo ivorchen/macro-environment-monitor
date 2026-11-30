@@ -46,6 +46,8 @@ import { PlayheadInspector } from "./playhead-inspector";
 import { RegimeCardExporter } from "./regime-card-exporter";
 import { WhatIfSliders } from "./what-if-sliders";
 
+import { selectWhatIfBaseline } from "@/lib/time-machine/what-if-baseline";
+
 function buildLiveSnapshotInputs(
   indicators: IndicatorApiResponse | null,
   nfci: NfciYtdResponse | null,
@@ -114,7 +116,7 @@ export function TimeMachineWorkspace() {
 
   const [payload, setPayload] = useState<TimeMachineHistoryApiResponse | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
-  const [liveInputs, setLiveInputs] = useState<SnapshotInputs | null>(null);
+  const [liveBaseline, setLiveBaseline] = useState<{ inputs: SnapshotInputs; date: string } | null>(null);
 
   const [activeTab, setActiveTab] = useState<TimeMachineViewTab>(initialUrlState.view);
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
@@ -168,7 +170,8 @@ export function TimeMachineWorkspace() {
         .catch(() => null),
     ]).then(([ind, nfci]) => {
       if (!active) return;
-      setLiveInputs(buildLiveSnapshotInputs(ind, nfci));
+      const inputs = buildLiveSnapshotInputs(ind, nfci);
+      if (inputs && ind) setLiveBaseline({ inputs, date: ind.generatedAt.slice(0, 10) });
     });
     return () => {
       active = false;
@@ -216,13 +219,10 @@ export function TimeMachineWorkspace() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [snapshots.length, status]);
 
-  const whatIfBaselineInputs = useMemo(() => {
-    if (!selectedSnapshot) return null;
-    if (baselineMode === "live" && liveInputs) {
-      return liveInputs;
-    }
-    return selectedSnapshot.inputs;
-  }, [baselineMode, liveInputs, selectedSnapshot]);
+  const whatIfBaseline = selectedSnapshot
+    ? selectWhatIfBaseline(baselineMode, selectedSnapshot, liveBaseline)
+    : null;
+  const whatIfBaselineInputs = whatIfBaseline?.inputs;
 
   const evaluation = useMemo(() => {
     if (!whatIfBaselineInputs) return null;
@@ -430,7 +430,7 @@ export function TimeMachineWorkspace() {
                 </div>
               )}
 
-              {status === "ready" && payload && selectedSnapshot && evaluation && (
+              {status === "ready" && payload && selectedSnapshot && whatIfBaseline && evaluation && (
                 <div className="space-y-5">
                   <TabsContent value="replay" className="m-0 space-y-5 focus-visible:outline-none">
                     <CrisisScrubberChart
@@ -449,7 +449,7 @@ export function TimeMachineWorkspace() {
                     <WhatIfSliders
                       baselineMode={baselineMode}
                       onChangeBaselineMode={setBaselineMode}
-                      liveAvailable={liveInputs !== null}
+                      liveAvailable={liveBaseline !== null}
                       selectedWeekDate={selectedSnapshot.weekEndDate}
                       baselineInputs={whatIfBaselineInputs ?? selectedSnapshot.inputs}
                       overrides={overrides}
@@ -474,6 +474,7 @@ export function TimeMachineWorkspace() {
                   <TabsContent value="card" className="m-0 focus-visible:outline-none">
                     <RegimeCardExporter
                       snapshot={selectedSnapshot}
+                      whatIfBaseline={whatIfBaseline}
                       evaluation={evaluation}
                       analogs={analogs}
                     />

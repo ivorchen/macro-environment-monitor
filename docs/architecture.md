@@ -32,9 +32,9 @@ Public / Keyed APIs                     Gemini API (GEMINI_API_KEY)
 ## Frontend architecture
 
 - **Entrypoint**: [app/layout.tsx](../app/layout.tsx) sets `metadataBase` from `APP_URL` (defaulting to `http://localhost:3000`), sets the circular `MM` favicon (`/favicon.svg?v=2`), and injects a pre-hydration theme script reading `macro-monitor-theme-v1` (`"light" | "dark" | "auto"`). [app/page.tsx](../app/page.tsx) wraps `<MacroDashboard />` in `<I18nProvider>`.
-- **Shell & navigation**: [components/macro-dashboard.tsx](../components/macro-dashboard.tsx) provides the Gallery Monochrome Chrome top navigation (plus `/time-machine` link, 3-state theme switcher, and trilingual selector) and four `<TabsContent>` views. All Overview panels use `lib/use-auto-refresh.ts` to silently refresh when their 6-hour caches expire (no redundant manual Refresh buttons on Overview):
+- **Shell & navigation**: [components/macro-dashboard.tsx](../components/macro-dashboard.tsx) provides the Gallery Monochrome Chrome top navigation (plus `/time-machine` link, 3-state theme switcher, and trilingual selector) and four `<TabsContent>` views. The AI Insight and Market News panels use `lib/use-auto-refresh.ts` when their six-hour caches expire. If the expiry stays unchanged, a visible panel retries every 15 minutes.
   1. `overview`:
-     - Headline `macro-risk-v2-alpha` regime score card + 9-pillar Weekly Scorecard (`applyRiskScoreToPillars`) paired 1:1 with `<WeeklyDeltaPanel />` (pillar-level WoW deltas)
+     - Headline `macro-risk-v2-alpha` regime score card + 9-pillar Weekly Scorecard (`applyRiskScoreToPillars`) paired 1:1 with `<WeeklyDeltaPanel />` (changes from the previous ISO week, counting only pillars with scores in both weeks)
      - `<AiMarketInsightPanel />` (reads/triggers `/api/market-insight`, 6-hour Gemini cache, expands detailed analysis in place)
      - `<MarketNewsPanel />` (reads `/api/market-news`, 6-hour Gemini Google-Search-grounded feed with category filter pills)
      - `<MarketSnapshotPanel />` (reads `/api/market-snapshot`, 9 cards in max 3-column grid)
@@ -49,7 +49,7 @@ Public / Keyed APIs                     Gemini API (GEMINI_API_KEY)
      - `<SectorViewPanel />` (reads `/api/sectors`)
   4. `senate`:
      - `<SenateTradesPanel />` (reads `/api/senate-trades*`)
-- **Macro Time Machine (`/time-machine`)**: [app/time-machine/page.tsx](../app/time-machine/page.tsx) and [components/time-machine/time-machine-workspace.tsx](../components/time-machine/time-machine-workspace.tsx) load the static 2000–present weekly archive from `/api/time-machine/history`, evaluate the exact `calculateRiskScore` engine client-side for Crisis Replay, What-If Stress Testing, Masked Historical Analog Matching (`±26`-week NMS), and PNG Regime Card export (`lib/time-machine/*`).
+- **Macro Time Machine (`/time-machine`)**: [app/time-machine/page.tsx](../app/time-machine/page.tsx) and [components/time-machine/time-machine-workspace.tsx](../components/time-machine/time-machine-workspace.tsx) load the static 2000–present weekly archive from `/api/time-machine/history`, evaluate the exact `calculateRiskScore` engine client-side for Crisis Replay, What-If Stress Testing, Masked Historical Analog Matching (`±26`-week NMS), and PNG Regime Card export (`lib/time-machine/*`). What-If cards identify the baseline source and date in the image and the filename.
 - **Client persistence (`localStorage`)**:
   - `macro-monitor-theme-v1` — `"light" | "dark" | "auto"` ([components/theme-switcher.tsx](../components/theme-switcher.tsx), [app/layout.tsx](../app/layout.tsx))
   - `macro-monitor-locale-v1` — `"en" | "zh-CN" | "zh-TW"` ([lib/i18n.tsx](../lib/i18n.tsx))
@@ -68,12 +68,12 @@ All routes run in the Node.js runtime (`export const runtime = "nodejs"` where s
 | `GET /api/financial-conditions/nfci` | `year` (optional) | `lib/data/nfci.ts` | Weekly FRED `NFCI` observations without interpolation; derives YTD stats & 4-week change |
 | `GET /api/economic-calendar` | — | `lib/data/economic-calendar.ts` | Upcoming FRED release dates over a 21-day America/New_York window (max 6 events) |
 | `GET /api/positioning/prime-book` | `range`, `provider` | `lib/data/prime-book-server.ts`, `lib/data/prime-book.ts` | Separates `OFR / SEC Form PF public aggregate` from optional manual/licensed JSON (`PRIME_BOOK_DATA_PATH`) |
-| `GET /api/flow-breadth` | — | `lib/data/flow-breadth.ts` | Compares domestic equity fund flows with RSP/SPY over the same weekly interval |
-| `GET /api/release-revisions` | — | `lib/data/release-revision.ts` | Compares dated FRED vintages (`realtime_end=9999-12-31`) for payrolls (`PAYEMS`) and core CPI (`CPILFESL`) |
-| `GET /api/fund-flows` | — | `lib/data/fund-flows.ts` | Weekly ICI estimates in USD millions, including combined domestic equity flows and the ETF/mutual fund split |
+| `GET /api/flow-breadth` | — | `lib/data/flow-breadth.ts` | Aligns each end of the weekly RSP/SPY return to a distinct common session within four days of its target |
+| `GET /api/release-revisions` | — | `lib/data/release-revision.ts` | Compares payroll or core CPI values for the latest comparable observation shared by both FRED vintages |
+| `GET /api/fund-flows` | — | `lib/data/fund-flows.ts` | Weekly ICI estimates in USD millions, preserving previously observed ETF and mutual-fund splits when a provider page is missing |
 | `GET /api/sectors` | — | `lib/data/sector-view.ts` | Ranks 11 SPDR sector ETFs vs. `SPY` using `sector-etf-risk-v1` |
-| `GET / POST /api/market-insight` | `locale` | `lib/data/market-insight.ts`, `lib/data/gemini-insight.ts` | 6-hour Redis active cache (`ai-market-insight:v1:active`) + Gemini synthesis on miss/expiry + 8-day `latest` fallback |
-| `GET /api/market-news` | `locale` | `lib/data/market-news.ts`, `lib/data/gemini-news.ts` | 6-hour Redis active cache (`market-news:v1:active`) + Gemini Google-Search generation on miss/expiry + 8-day `latest` fallback |
+| `GET / POST /api/market-insight` | `locale` | `lib/data/market-insight.ts`, `lib/data/gemini-insight.ts` | 6-hour Redis active cache (`ai-market-insight:v1:active`) + Gemini synthesis on miss/expiry under the shared GET/POST daily budget + 8-day `latest` fallback |
+| `GET /api/market-news` | `locale` | `lib/data/market-news.ts`, `lib/data/gemini-news.ts` | 6-hour Redis active cache (`market-news:v1:active`) + Gemini Google-Search generation of dated, sourced stories on miss/expiry + 8-day `latest` fallback |
 | `GET /api/senate-trades` | `window` (`30D\|90D\|YTD\|1Y`) | `lib/data/senate-server.ts`, `lib/data/senate-trades.ts` | Full Senate disclosure overview, aggregates, quality flags |
 | `GET /api/senate-trades/recent` | `window` | Same | Recent normalized disclosures |
 | `GET /api/senate-trades/bipartisan` | `window` | Same | Tickers bought by >=1 distinct Dem and >=1 distinct Rep senator household |

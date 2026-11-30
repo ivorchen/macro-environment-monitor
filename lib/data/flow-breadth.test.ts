@@ -24,4 +24,19 @@ describe("flow breadth alignment", () => {
     const rows = [{ date: "2026-11-18", close: 100 }];
     expect(alignFlowBreadth({ ...flows, weeks: [flows.weeks[0]] }, rows, rows)).toEqual([{ weekEnding: "2026-11-11", domesticFlow: 100, priceStartDate: null, priceEndDate: null, rspSpyReturnPct: null }]);
   });
+
+  it("rejects an old end close and never reuses the same session", () => {
+    const oneSession = [{ date: "2026-11-11", close: 100 }];
+    expect(alignFlowBreadth({ ...flows, weeks: [flows.weeks[1]] }, oneSession, oneSession)[0]).toMatchObject({
+      priceStartDate: "2026-11-11",
+      priceEndDate: null,
+      rspSpyReturnPct: null,
+    });
+    const staleEnd = [{ date: "2026-11-11", close: 100 }, { date: "2026-11-12", close: 101 }];
+    expect(alignFlowBreadth({ ...flows, weeks: [flows.weeks[1]] }, staleEnd, staleEnd)[0]).toMatchObject({
+      priceStartDate: "2026-11-11",
+      priceEndDate: null,
+      rspSpyReturnPct: null,
+    });
+  });
 });

@@ -119,6 +119,29 @@ async function fetchCurrent(fetcher: typeof fetch): Promise<{ combined: ParsedWe
   return { combined, mutual, etf };
 }
 
+const FLOW_FIELDS = ["domestic", "world", "bonds", "mutualDomestic", "etfDomestic"] as const;
+
+// Each provider field has its own archival key. Overlapping requests can update
+// different fields without erasing another request's successful observation.
+async function archiveWeek(cache: IndicatorDataCache, date: string, observed?: FundFlowWeek) {
+  const oldKey = `fund-flows:ici:week:${date}:v1`;
+  const legacy = await cache.get<FundFlowWeek>(oldKey);
+  const result: FundFlowWeek = {
+    weekEnding: date, domestic: null, world: null, bonds: null, mutualDomestic: null, etfDomestic: null,
+  };
+  await Promise.all(FLOW_FIELDS.map(async (field) => {
+    const key = `fund-flows:ici:week:${date}:v2:${field}`;
+    const value = observed?.[field];
+    if (value != null) {
+      result[field] = value;
+      await cache.set(key, value, 120 * 86_400);
+    } else {
+      result[field] = await cache.get<number>(key) ?? legacy?.[field] ?? null;
+    }
+  }));
+  return result;
+}
+
 async function loadFundFlowsUncached(now: Date, fetcher: typeof fetch, cache?: IndicatorDataCache): Promise<FundFlowsResponse> {
   try {
     const current = await fetchCurrent(fetcher);
@@ -135,15 +158,13 @@ async function loadFundFlowsUncached(now: Date, fetcher: typeof fetch, cache?: I
     const latestWeek = weeks.at(-1);
     if (!latestWeek) return { status: "unavailable", generatedAt: now.toISOString(), weeks: [] };
     if (cache) {
-      const weekKey = (date: string) => `fund-flows:ici:week:${date}:v1`;
-      // Release windows overlap. Replace revised observations with the newest vintage.
-      await Promise.all(weeks.map(week => cache.set(weekKey(week.weekEnding), week, 120 * 86_400)));
+      weeks = await Promise.all(weeks.map(week => archiveWeek(cache, week.weekEnding, week)));
       const end = Date.parse(latestWeek.weekEnding);
       const earlierDates = Array.from({ length: MAX_WEEKS - 1 }, (_, i) =>
         new Date(end - (i + 1) * 7 * 86_400_000).toISOString().slice(0, 10),
       ).filter(date => date < weeks[0].weekEnding);
-      const history = await Promise.all(earlierDates.map(date => cache.get<FundFlowWeek>(weekKey(date))));
-      weeks = [...history.filter((week): week is FundFlowWeek => week !== null), ...weeks]
+      const history = await Promise.all(earlierDates.map(date => archiveWeek(cache, date)));
+      weeks = [...history.filter(week => FLOW_FIELDS.some(field => week[field] !== null)), ...weeks]
         .sort((a, b) => a.weekEnding.localeCompare(b.weekEnding));
     }
     weeks = weeks.slice(-MAX_WEEKS);

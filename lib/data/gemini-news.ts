@@ -16,13 +16,6 @@ const CATEGORY_ORDER = new Map<string, number>([
   ["Global", 5],
 ]);
 
-type GroundingChunk = {
-  web?: {
-    uri?: string;
-    title?: string;
-  };
-};
-
 type RawNewsCandidate = {
   id?: unknown;
   headline?: unknown;
@@ -80,13 +73,12 @@ function normalizeCategory(raw: unknown): string {
   return text;
 }
 
-function normalizePublishedAt(raw: unknown, now: Date): string {
+function normalizePublishedAt(raw: unknown, now: Date): string | null {
   const text = nonEmptyText(raw);
-  if (!text) return now.toISOString();
-  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(text) ? `${text}T12:00:00.000Z` : text;
-  const parsed = Date.parse(normalized);
-  if (Number.isNaN(parsed)) return now.toISOString();
-  if (parsed > now.getTime() + 24 * 60 * 60 * 1000) return now.toISOString();
+  if (!text || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/i.test(text)) return null;
+  const parsed = Date.parse(text);
+  if (Number.isNaN(parsed)) return null;
+  if (parsed > now.getTime()) return null;
   return new Date(parsed).toISOString();
 }
 
@@ -98,26 +90,6 @@ function isValidHttpsUrl(raw: unknown): raw is string {
   } catch {
     return false;
   }
-}
-
-function resolveGroundingUrl(
-  candidateUrl: unknown,
-  source: string,
-  chunks: GroundingChunk[],
-  index: number,
-): string | null {
-  if (isValidHttpsUrl(candidateUrl)) return candidateUrl.trim();
-  const sourceToken = source.toLowerCase().replace(/[^a-z0-9]/g, "");
-  const matched = chunks.find((chunk) => {
-    const uri = chunk.web?.uri;
-    const title = (chunk.web?.title ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-    return isValidHttpsUrl(uri) && sourceToken.length >= 3 && title.includes(sourceToken);
-  });
-  if (matched?.web?.uri && isValidHttpsUrl(matched.web.uri)) {
-    return matched.web.uri;
-  }
-  const positional = chunks[index]?.web?.uri;
-  return isValidHttpsUrl(positional) ? positional : null;
 }
 
 function slugId(headline: string, index: number): string {
@@ -237,7 +209,6 @@ export async function generateMarketNewsWithGemini(options: {
   let body: {
     candidates?: Array<{
       content?: { parts?: Array<{ text?: string }> };
-      groundingMetadata?: { groundingChunks?: GroundingChunk[] };
     }>;
   };
   try {
@@ -265,7 +236,6 @@ export async function generateMarketNewsWithGemini(options: {
       ? ((parsed as { items: RawNewsCandidate[] }).items)
       : [];
 
-  const chunks = candidate?.groundingMetadata?.groundingChunks ?? [];
   const seenUrls = new Set<string>();
   const seenHeadlines = new Set<string>();
   const normalizedItems: MarketNewsItem[] = [];
@@ -276,11 +246,13 @@ export async function generateMarketNewsWithGemini(options: {
 
     const headline = nonEmptyText(raw.headline);
     const summary = nonEmptyText(raw.summary);
-    const source = nonEmptyText(raw.source) ?? "Market Wire";
-    if (!headline || !summary) continue;
+    const source = nonEmptyText(raw.source);
+    if (!headline || !summary || !source) continue;
 
-    const resolvedUrl = resolveGroundingUrl(raw.url, source, chunks, index);
-    if (!resolvedUrl) continue;
+    if (!isValidHttpsUrl(raw.url)) continue;
+    const resolvedUrl = raw.url.trim();
+    const publishedAt = normalizePublishedAt(raw.publishedAt, now);
+    if (!publishedAt) continue;
 
     const dedupeHeadline = headline.toLowerCase();
     if (seenUrls.has(resolvedUrl) || seenHeadlines.has(dedupeHeadline)) continue;
@@ -288,8 +260,6 @@ export async function generateMarketNewsWithGemini(options: {
     seenHeadlines.add(dedupeHeadline);
 
     const category = normalizeCategory(raw.category);
-    const publishedAt = normalizePublishedAt(raw.publishedAt, now);
-
     normalizedItems.push({
       id: nonEmptyText(raw.id) ?? slugId(headline, normalizedItems.length),
       source,

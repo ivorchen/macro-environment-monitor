@@ -17,12 +17,14 @@ import { cn } from "@/lib/utils";
 
 interface RegimeCardExporterProps {
   snapshot: WeeklyMacroSnapshot;
+  whatIfBaseline: { source: "live" | "replay"; date: string };
   evaluation: WhatIfEvaluation;
   analogs: readonly AnalogMatch[];
 }
 
 export function RegimeCardExporter({
   snapshot,
+  whatIfBaseline,
   evaluation,
   analogs,
 }: RegimeCardExporterProps) {
@@ -44,8 +46,10 @@ export function RegimeCardExporter({
       snapshot,
       evaluation,
       analogs,
+      whatIfBaselineSource: whatIfBaseline.source,
+      whatIfBaselineDate: whatIfBaseline.date,
     });
-  }, [analogs, aspect, evaluation, locale, mode, snapshot, theme]);
+  }, [analogs, aspect, evaluation, locale, mode, snapshot, theme, whatIfBaseline]);
 
   function handleDownload() {
     const canvas = canvasRef.current;
@@ -53,7 +57,9 @@ export function RegimeCardExporter({
     const url = canvas.toDataURL("image/png");
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `macro-time-machine-${mode}-${snapshot.weekEndDate}-${locale}.png`;
+    anchor.download = mode === "what-if"
+      ? `macro-time-machine-${mode}-${whatIfBaseline.source}-${whatIfBaseline.date}-${locale}.png`
+      : `macro-time-machine-${mode}-${snapshot.weekEndDate}-${locale}.png`;
     anchor.click();
   }
 

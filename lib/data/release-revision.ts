@@ -116,15 +116,23 @@ export function calculateReleaseRevision(input: {
   const latestRows = numericObservations(input.latestObservations);
   const latestObservation = latestRows.at(-1);
   if (!latestObservation) return null;
-  const priorObservationDate = `${monthShift(latestObservation.date, -1)}-${latestObservation.date.slice(8, 10)}`;
-  const priorMonth = latestRows.findLast((row) => row.date.slice(0, 7) === monthShift(latestObservation.date, -1));
-  const revisionObservationDate = priorMonth?.date ?? priorObservationDate;
-
   const computeFor = (metric: SeriesConfig["metric"], unit: string) => {
     const latestValue = metricAt({ metric }, input.latestObservations, latestObservation.date);
+    if (latestValue === null) return null;
+    // A release may add a new period, or may only revise an existing one. Compare
+    // the newest observation that both vintages can actually calculate.
+    const priorDates = new Set(numericObservations(input.priorObservations).map((row) => row.date));
+    const revisionObservationDate = latestRows
+      .slice()
+      .reverse()
+      .map((row) => row.date)
+      .find((date) => priorDates.has(date)
+        && metricAt({ metric }, input.latestObservations, date) !== null
+        && metricAt({ metric }, input.priorObservations, date) !== null);
+    if (!revisionObservationDate) return null;
     const revisedPriorValue = metricAt({ metric }, input.latestObservations, revisionObservationDate);
     const priorValue = metricAt({ metric }, input.priorObservations, revisionObservationDate);
-    if (latestValue === null || revisedPriorValue === null || priorValue === null) return null;
+    if (revisedPriorValue === null || priorValue === null) return null;
     return {
       latest: { releaseDate: input.latestReleaseDate, observationDate: latestObservation.date, value: latestValue, unit },
       prior: { releaseDate: input.priorReleaseDate, observationDate: revisionObservationDate, value: priorValue, unit },

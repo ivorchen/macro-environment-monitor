@@ -52,7 +52,8 @@ export function WeeklyDeltaPanel({ pillars, riskScore, riskStatus, weekLabel }: 
     () =>
       rows.reduce(
         (acc, row) => {
-          if (row.delta === null || row.delta === 0) acc.unchanged += 1;
+          if (row.delta === null) return acc;
+          if (row.delta === 0) acc.unchanged += 1;
           else if (row.delta > 0) acc.improved += 1;
           else acc.weakened += 1;
           return acc;

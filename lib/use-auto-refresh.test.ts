@@ -1,9 +1,12 @@
-import { describe, expect, it } from "vitest";
+// @vitest-environment jsdom
+import { act, renderHook } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   cacheExpiresAt,
   computeNextRefreshDelayMs,
   SIX_HOURS_MS,
+  useAutoRefresh,
 } from "./use-auto-refresh";
 
 describe("cache auto-refresh helpers", () => {
@@ -34,4 +37,29 @@ describe("cache auto-refresh helpers", () => {
       24 * 60 * 60 * 1_000,
     );
   });
+});
+
+it("retries unchanged expiry on a visible tab and reschedules when fresh data arrives", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-11-29T08:00:00Z"));
+  const refresh = vi.fn();
+  const retryMs = 60_000;
+  const { rerender, unmount } = renderHook(
+    ({ expiresAt }) => useAutoRefresh(refresh, { expiresAt, fallbackIntervalMs: retryMs, bufferMs: 0 }),
+    { initialProps: { expiresAt: new Date(Date.now() + retryMs).toISOString() } },
+  );
+  try {
+    act(() => vi.advanceTimersByTime(retryMs));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    act(() => vi.advanceTimersByTime(retryMs));
+    expect(refresh).toHaveBeenCalledTimes(2);
+    rerender({ expiresAt: new Date(Date.now() + SIX_HOURS_MS).toISOString() });
+    act(() => vi.advanceTimersByTime(retryMs));
+    expect(refresh).toHaveBeenCalledTimes(2);
+    act(() => vi.advanceTimersByTime(SIX_HOURS_MS - retryMs));
+    expect(refresh).toHaveBeenCalledTimes(3);
+  } finally {
+    unmount();
+    vi.useRealTimers();
+  }
 });

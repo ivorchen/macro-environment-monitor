@@ -62,9 +62,19 @@ describe("weekly baseline helpers", () => {
     expect(baseline?.pillars.rates).toBe(35);
   });
 
-  it("falls back to the second-latest snapshot when none are old enough", () => {
+  it("does not use a non-prior-week snapshot as a fallback", () => {
     const snapshots = [snapshot("2026-11-26", 50, 30), snapshot("2026-11-27", 57, 35)];
     const baseline = selectPriorWeekBaseline(snapshots, new Date("2026-11-28T12:00:00Z"));
-    expect(baseline?.weekEndDate).toBe("2026-11-26");
+    expect(baseline).toBeUndefined();
+  });
+
+  it("uses the prior ISO week on Monday even when it is less than five days old", () => {
+    const snapshots = [snapshot("2026-11-27", 57, 35), snapshot("2026-11-20", 55, 35)];
+    const baseline = selectPriorWeekBaseline(snapshots, new Date("2026-11-30T12:00:00Z"));
+    expect(baseline?.weekEndDate).toBe("2026-11-27");
+  });
+
+  it("leaves the baseline unavailable when the archive is too old", () => {
+    expect(selectPriorWeekBaseline([snapshot("2026-11-27", 57, 35)], new Date("2027-01-15"))).toBeUndefined();
   });
 });

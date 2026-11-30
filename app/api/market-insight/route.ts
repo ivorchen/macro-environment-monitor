@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import type { DailyInsightStore, RequestGate } from "@/lib/data/cache";
+import type { RequestGate } from "@/lib/data/cache";
 import {
   DEFAULT_GEMINI_MODEL,
   generateMarketInsightWithGemini,
@@ -24,34 +24,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const globalForInsight = globalThis as typeof globalThis & {
-  __macroInsightMemoryStore?: Map<string, { value: unknown; expiresAt: number }>;
   __macroGeminiInFlight?: Map<string, Promise<DailyMarketInsight>>;
 };
-
-function createFallbackMemoryStore(): DailyInsightStore {
-  if (!globalForInsight.__macroInsightMemoryStore) {
-    globalForInsight.__macroInsightMemoryStore = new Map();
-  }
-  const map = globalForInsight.__macroInsightMemoryStore;
-  return {
-    backend: "none" as unknown as "redis",
-    async get<T>(key: string) {
-      const entry = map.get(key);
-      if (!entry) return null;
-      if (Date.now() >= entry.expiresAt) {
-        map.delete(key);
-        return null;
-      }
-      return entry.value as T;
-    },
-    async set<T>(key: string, value: T, ttlSeconds: number) {
-      map.set(key, {
-        value,
-        expiresAt: Date.now() + ttlSeconds * 1000,
-      });
-    },
-  };
-}
 
 function getGeminiConfig() {
   const apiKey =
@@ -76,14 +50,18 @@ function createGeminiGenerator(
     if (existing) return existing;
 
     const job = (async () => {
-      if (gate) {
-        const budget = await gate();
-        if (!budget.allowed) {
-          throw new MarketInsightError(
-            `Daily Gemini insight quota reached (${budget.limit}/day). Try again tomorrow.`,
-            "rate-limited",
-          );
-        }
+      if (!gate) {
+        throw new MarketInsightError(
+          "Daily Gemini insight quota is unavailable because Redis is not configured.",
+          "configuration-required",
+        );
+      }
+      const budget = await gate();
+      if (!budget.allowed) {
+        throw new MarketInsightError(
+          `Daily Gemini insight quota reached (${budget.limit}/day). Try again tomorrow.`,
+          "rate-limited",
+        );
       }
 
       const indicatorCache = createRedisIndicatorCache();
@@ -153,14 +131,14 @@ function errorResponse(error: unknown) {
 export async function GET() {
   const now = new Date();
   const { apiKey, model } = getGeminiConfig();
-  const redisStore = createRedisDailyInsightStore();
-  const store = redisStore ?? (apiKey ? createFallbackMemoryStore() : undefined);
+  const store = createRedisDailyInsightStore();
+  const gate = createRedisDailyRequestGate("gemini-insight", 20);
 
   try {
     const payload = await loadDailyMarketInsight({
       store,
       now,
-      generate: apiKey ? createGeminiGenerator(now, apiKey, model) : undefined,
+      generate: apiKey ? createGeminiGenerator(now, apiKey, model, gate) : undefined,
       geminiConfigured: Boolean(apiKey),
     });
 
@@ -188,7 +166,7 @@ export async function POST() {
   }
 
   const gate = createRedisDailyRequestGate("gemini-insight", 20);
-  const store = createRedisDailyInsightStore() ?? createFallbackMemoryStore();
+  const store = createRedisDailyInsightStore();
 
   try {
     const payload = await loadDailyMarketInsight({

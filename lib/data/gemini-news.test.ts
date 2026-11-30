@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { generateMarketNewsWithGemini } from "./gemini-news";
 
 describe("Gemini Google Search market-news generator", () => {
-  it("requests Google Search grounding, uses fallback URLs, and sorts newest first", async () => {
+  it("requests Google Search grounding, keeps item URLs, and sorts newest first", async () => {
     const now = new Date("2026-11-28T22:00:00.000Z");
     const fetchMock = vi.fn(async () => {
       return new Response(
@@ -34,12 +34,35 @@ describe("Gemini Google Search market-news generator", () => {
                             summary: "Semiconductor leaders climbed following strong data-center accelerator demand.",
                             source: "Bloomberg",
                             publishedAt: "2026-11-28T18:30:00Z",
-                            url: "",
+                            url: "https://www.bloomberg.com/markets/ai-capex",
                             category: "Semiconductors",
                             translations: {
                               "zh-CN": { headline: "AI芯片股随云巨头加码资本开支走高", summary: "算力需求推动半导体板块上行。", category: "半导体" },
                               "zh-TW": { headline: "AI晶片股隨雲巨頭加碼資本開支走高", summary: "算力需求推動半導體板塊上行。", category: "半導體" },
                             },
+                          },
+                          {
+                            headline: "Unverified publisher URL should be omitted",
+                            summary: "This item has no matching grounding support.",
+                            source: "Unknown Publisher",
+                            publishedAt: "2026-11-28T17:00:00Z",
+                            url: "",
+                            category: "Tech",
+                          },
+                          {
+                            headline: "Missing publication time should be omitted",
+                            summary: "Grounding exists but the publication time is unknown.",
+                            source: "Reuters",
+                            url: "https://www.bloomberg.com/markets/unknown-time",
+                            category: "Macro",
+                          },
+                          {
+                            headline: "Invalid publication time should be omitted",
+                            summary: "Grounding exists but the publication time is invalid.",
+                            source: "Bloomberg",
+                            publishedAt: "not-a-date",
+                            url: "https://www.bloomberg.com/markets/invalid-time",
+                            category: "Tech",
                           },
                         ],
                       }),
@@ -87,7 +110,7 @@ describe("Gemini Google Search market-news generator", () => {
     expect(feed.model).toBe("gemini-2.5-flash");
     expect(feed.items).toHaveLength(2);
     expect(feed.items[0].category).toBe("Semiconductors");
-    expect(feed.items[0].url).toBe("https://vertexaisearch.cloud.google.com/grounding-api-redirect/bloomberg-2");
+    expect(feed.items[0].url).toBe("https://www.bloomberg.com/markets/ai-capex");
     expect(feed.items[1].category).toBe("Macro");
     expect(feed.items[0].translations["zh-CN"].category).toBe("半导体");
   });

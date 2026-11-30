@@ -14,7 +14,7 @@ const baseContext: GeminiInsightContext = {
     components: [
       {
         id: "credit",
-        weight: 0.12,
+        weight: 15,
         score: 68,
         contribution: 8.16,
         observationDate: "2026-11-26",
@@ -134,6 +134,8 @@ describe("generateMarketInsightWithGemini", () => {
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
     );
     expect((requestInit.headers as Record<string, string>)["x-goog-api-key"]).toBe("test-secret-key");
+    const requestBody = JSON.parse(String(requestInit.body));
+    expect(requestBody.contents[0].parts[0].text).toContain('"weightPct":15');
     expect(insight.reportDate).toBe("2026-11-28");
     expect(insight.model).toBe("gemini-2.5-flash");
     expect(insight.translations?.["zh-CN"]?.brief).toContain("57");

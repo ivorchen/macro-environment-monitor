@@ -54,6 +54,34 @@ describe("ICI weekly releases", () => {
     }
   });
 
+  it("preserves archived split values when a later release is partial", async () => {
+    const store = new Map<string, unknown>();
+    const cache: IndicatorDataCache = {
+      backend: "redis",
+      get: async <T>(key: string) => (store.get(key) as T | undefined) ?? null,
+      set: async (key, value) => { store.set(key, value); },
+    };
+    const all: typeof fetch = async (url) => {
+      const value = String(url);
+      if (value.endsWith("/combined_flows")) return new Response(table(["11/18/2026"], ["100"]));
+      if (value.endsWith("/etf_flows")) return new Response(table(["11/18/2026"], ["40"]));
+      return new Response(table(["11/18/2026"], ["60"]));
+    };
+    store.delete("fund-flows:ici:v1");
+    await loadFundFlows({ cache, fetcher: all, now: new Date("2026-11-19") });
+    store.delete("fund-flows:ici:v1");
+    const partial = await loadFundFlows({
+      cache,
+      now: new Date("2026-11-20"),
+      fetcher: async (url) => String(url).endsWith("/etf_flows")
+        ? new Response(table(["11/18/2026"], ["45"]))
+        : String(url).endsWith("/combined_flows")
+          ? new Response(table(["11/18/2026"], ["110"]))
+          : new Response("failed", { status: 503 }),
+    });
+    expect(partial.weeks).toContainEqual(expect.objectContaining({ domestic: 110, etfDomestic: 45, mutualDomestic: 60 }));
+  });
+
   it("returns unavailable when the combined release cannot be read", async () => {
     const result = await loadFundFlows({ fetcher: async () => new Response("Unavailable", { status: 403 }) });
     expect(result).toMatchObject({ status: "unavailable", weeks: [] });

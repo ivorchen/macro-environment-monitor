@@ -16,6 +16,8 @@ export interface RenderRegimeCardOptions {
   snapshot: WeeklyMacroSnapshot;
   evaluation: WhatIfEvaluation;
   analogs: readonly AnalogMatch[];
+  whatIfBaselineSource?: "live" | "replay";
+  whatIfBaselineDate?: string;
 }
 
 const FONT_STACK = '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif';
@@ -149,7 +151,11 @@ export function renderRegimeCardToCanvas(options: RenderRegimeCardOptions): void
 
   ctx.fillStyle = muted;
   ctx.font = `500 22px ${MONO_STACK}`;
-  ctx.fillText(`${snapshot.weekEndDate} · macro-risk-v2-alpha`, pad, pad + 126);
+  const baselineLabel =
+    mode === "what-if" && options.whatIfBaselineSource && options.whatIfBaselineDate
+      ? `${translate(locale, options.whatIfBaselineSource === "live" ? "tm.card.baselineLive" : "tm.card.baselineReplay")} · ${options.whatIfBaselineDate}`
+      : snapshot.weekEndDate;
+  ctx.fillText(`${baselineLabel} · macro-risk-v2-alpha`, pad, pad + 126);
 
   const contentTop = pad + 160;
   const footerHeight = aspect === "portrait" ? 132 : 108;
