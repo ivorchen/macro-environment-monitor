@@ -34,6 +34,14 @@ function formatDate(value: string | null, locale: string, noObservation: string)
   }).format(new Date(`${value}T00:00:00Z`));
 }
 
+function formatMonth(value: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${value}T00:00:00Z`));
+}
+
 function credentialLabel(reading: IndicatorReading) {
   if (reading.providerShort === "BEA") return "BEA_API_KEY";
   if (reading.providerShort === "Census") return "CENSUS_API_KEY";
@@ -156,9 +164,15 @@ export function SourceStatusPanel() {
                 <p className="mt-1.5 min-h-8 text-[11px] leading-4 text-[var(--tm-ink-secondary)]">
                   {reading.errorMessage ?? reading.transformation}
                 </p>
+                {reading.latestSourceObservationDate && (
+                  <p className="mt-1 text-[11px] leading-4 text-[var(--tm-ink-secondary)]">
+                    {t("source.missingAnnualComparison", { month: formatMonth(reading.latestSourceObservationDate, intlLocale) })}
+                  </p>
+                )}
                 <div className="mt-4 flex items-center justify-between gap-2 border-t border-[var(--tm-border)] pt-3 text-[10px] text-[var(--tm-ink-muted)]">
                   <span className="tm-mono flex items-center gap-1.5">
                     {reading.freshness === "fresh" ? <CheckCircle2 className="size-3 text-[var(--tm-positive)]" /> : reading.freshness === "stale" ? <Clock3 className="size-3 text-[var(--tm-warning)]" /> : <Server className="size-3 text-[var(--tm-danger)]" />}
+                    {reading.lastKnown && <span>{t("common.lastKnown")}</span>}
                     {reading.errorCode === "configuration-required" ? credentialLabel(reading) : formatDate(reading.observationDate, intlLocale, t("common.noObservation"))}
                   </span>
                   <a

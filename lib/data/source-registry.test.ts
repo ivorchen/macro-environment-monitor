@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { INITIAL_PILLARS } from "../macro";
-import { INDICATOR_SOURCE_REGISTRY, sourceForIndicator } from "./source-registry";
+import { INDICATOR_SOURCE_REGISTRY, fredFallbackForBeaSource, sourceForIndicator } from "./source-registry";
 
 describe("indicator source registry", () => {
   it("maps every indicator shown in the MVP", () => {
@@ -49,5 +49,13 @@ describe("indicator source registry", () => {
     ).toBe(true);
     expect(INDICATOR_SOURCE_REGISTRY.filter((source) => source.adapter === "nasdaq")).toHaveLength(4);
     expect(INDICATOR_SOURCE_REGISTRY.filter((source) => source.adapter === "polymarket")).toHaveLength(1);
+  });
+
+  it("maps Core PCE to the source-correct FRED mirror", () => {
+    const source = sourceForIndicator("inflation", "Core PCE")!;
+    const fallback = fredFallbackForBeaSource(source)!;
+    expect(fallback.seriesId).toBe("PCEPILFE");
+    expect(fallback.providerShort).toBe("FRED / BEA");
+    expect(fallback.adapter).toBe("fred");
   });
 });

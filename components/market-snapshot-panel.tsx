@@ -124,8 +124,11 @@ export function MarketSnapshotPanel() {
                   </span>
                 </div>
                 <div className="mt-4 border-t border-[#e1e3df] pt-2 text-[8px] leading-4 text-[#87928d]">
-                  <p>{market.provider} · {formatObservation(market.observationAt, intlLocale, t("common.noObservation"))}</p>
-                  {market.errorMessage && <p className="mt-1 text-[#9a463c]">{market.errorMessage}</p>}
+                  <p>
+                    {market.provider} · {formatObservation(market.observationAt, intlLocale, t("common.noObservation"))}
+                    {market.lastKnown && <> · <span>{t("common.lastKnown")}</span></>}
+                  </p>
+                  {market.errorMessage && !market.lastKnown && <p className="mt-1 text-[#9a463c]">{market.errorMessage}</p>}
                 </div>
               </CardContent>
             </Card>

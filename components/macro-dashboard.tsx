@@ -281,6 +281,9 @@ export function MacroDashboard() {
                         </span>
                       </div>
 
+                      {riskScore?.includesLastKnownInputs && (
+                        <p className="text-xs text-[var(--tm-ink-secondary)]">{t("risk.lastKnownInputs")}</p>
+                      )}
                       <h3 className="font-display text-2xl font-semibold leading-[1.12] tracking-[-0.03em] text-[var(--tm-ink)] sm:text-3xl">
                         {riskStatus === "ready"
                           ? regime.posture

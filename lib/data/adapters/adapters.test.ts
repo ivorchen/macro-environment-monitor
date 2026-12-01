@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { FEATURED_SOURCE_DEFINITIONS } from "../source-registry";
 import { fetchBeaReadings } from "./bea";
+import { fetchBeaReadingsWithFredFallback } from "./bea-with-fred-fallback";
 import { fetchBlsReadings } from "./bls";
 import { fetchBlsReadingsWithFredFallback } from "./bls-with-fred-fallback";
 import { fetchCensusReadings } from "./census";
@@ -173,6 +174,34 @@ describe("public macro adapters", () => {
 
     expect(reading.displayValue).toBe("3.27%");
     expect(reading.observationDate).toBe("2026-06-30");
+    expect(reading.freshness).toBe("fresh");
+  });
+
+  it("falls back to FRED PCEPILFE when BEA is unavailable and identifies the mirror", async () => {
+    const source = FEATURED_SOURCE_DEFINITIONS.find(
+      (item) => item.id === "inflation-core-pce",
+    )!;
+    const fetcher = vi.fn(async (input: URL | RequestInfo) => {
+      if (String(input).includes("apps.bea.gov")) return new Response("<html>temporarily unavailable</html>", { status: 503 });
+      expect(new URL(String(input)).searchParams.get("series_id")).toBe("PCEPILFE");
+      return jsonResponse({ observations: [
+        { date: "2026-07-01", value: "126.5" },
+        { date: "2025-07-01", value: "122.5" },
+      ] });
+    }) as unknown as typeof fetch;
+
+    const [reading] = await fetchBeaReadingsWithFredFallback([source], {
+      beaApiKey: "test-bea-key",
+      fredApiKey: "test-fred-key",
+      fetcher,
+      now,
+    });
+
+    expect(reading.providerShort).toBe("FRED / BEA");
+    expect(reading.seriesId).toBe("PCEPILFE");
+    expect(reading.sourceUrl).toContain("/series/PCEPILFE");
+    expect(reading.displayValue).toBe("3.27%");
+    expect(reading.observationDate).toBe("2026-07-01");
     expect(reading.freshness).toBe("fresh");
   });
 
@@ -391,6 +420,31 @@ describe("public macro adapters", () => {
     expect(readings.find((reading) => reading.id === "labor-unemployment")?.displayValue).toBe("4.10%");
     expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({
       registrationkey: "test-bls-key",
+    });
+  });
+
+  it("keeps the last comparable CPI rate when the newest year-ago index is missing", async () => {
+    const sources = FEATURED_SOURCE_DEFINITIONS.filter((source) => source.id === "inflation-core-cpi");
+    const [reading] = await fetchBlsReadings(sources, {
+      now: new Date("2026-11-30T20:00:00Z"),
+      fetcher: async () => Response.json({
+        status: "REQUEST_SUCCEEDED",
+        Results: { series: [{
+          seriesID: "CUSR0000SA0L1E",
+          data: [
+            { year: "2026", period: "M10", value: "339.900" },
+            { year: "2026", period: "M09", value: "338.896" },
+            { year: "2025", period: "M10", value: "-" },
+            { year: "2025", period: "M09", value: "330.418" },
+          ],
+        }] },
+      }),
+    });
+    expect(reading).toMatchObject({
+      observationDate: "2026-09-30",
+      latestSourceObservationDate: "2026-10-31",
+      displayValue: "2.57%",
+      freshness: "stale",
     });
   });
 

@@ -46,6 +46,13 @@ describe("macro risk scoring", () => {
     }
   });
 
+  it("flags the score only when it actually uses a retained observation", () => {
+    const short = { ...reading("rates-2y", 4), freshness: "stale" as const, lastKnown: true as const };
+    const long = reading("rates-10y", 4.2);
+    expect(calculateRiskScore({ readings: [short] }).includesLastKnownInputs).toBeUndefined();
+    expect(calculateRiskScore({ readings: [short, long] }).includesLastKnownInputs).toBe(true);
+  });
+
   it("maps a fully supportive input set to a high score", () => {
     const readings = [
       reading("rates-2y", 3.5), reading("rates-10y", 4.2), reading("rates-real-10y", 0.5),

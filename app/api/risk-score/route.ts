@@ -31,7 +31,7 @@ export async function GET() {
 
   let weeklyBaseline: WeeklyRiskBaseline | undefined;
   try {
-    if (cache && payload.score !== null) {
+    if (cache && payload.score !== null && !payload.includesLastKnownInputs) {
       await cache.set<WeeklyRiskBaseline>(
         weeklyKey(isoWeekKey(now)),
         {
@@ -57,7 +57,9 @@ export async function GET() {
     { ...payload, ...(weeklyBaseline ? { weeklyBaseline } : {}) },
     {
       headers: {
-        "Cache-Control": "public, s-maxage=900, stale-while-revalidate=1800",
+        "Cache-Control": payload.includesLastKnownInputs
+          ? "private, no-store"
+          : "public, s-maxage=900, stale-while-revalidate=1800",
         "X-Methodology-Version": payload.methodologyVersion,
       },
     },

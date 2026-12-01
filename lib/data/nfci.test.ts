@@ -10,6 +10,8 @@ describe("normalizeNfciPoints", () => {
       { date: "2026-01-02", value: "-0.4" },
       { date: "2026-01-16", value: "-0.1" },
       { date: "2026-01-23", value: "." },
+      { date: "2026-01-30", value: null },
+      { date: "2026-02-06", value: "" },
     ], 2026)).toEqual([
       { date: "2026-01-02", value: -0.4 },
       { date: "2026-01-16", value: -0.1 },
@@ -45,6 +47,17 @@ describe("calculateNfciStatistics", () => {
 });
 
 describe("loadNfciYtd", () => {
+  it("keeps the latest published observation fresh before its next scheduled weekly release", async () => {
+    const payload = await loadNfciYtd({
+      fredApiKey: "test",
+      fetcher: async () => Response.json({
+        observations: [{ date: "2026-11-20", value: "-0.444" }],
+      }),
+      now: new Date("2026-12-01T03:00:00Z"),
+    });
+    expect(payload).toMatchObject({ observationDate: "2026-11-20", freshness: "fresh" });
+  });
+
   it("returns an explicit configuration state without a FRED key", async () => {
     const payload = await loadNfciYtd({ year: 2026, now: new Date("2026-08-30T12:00:00Z") });
     expect(payload).toMatchObject({

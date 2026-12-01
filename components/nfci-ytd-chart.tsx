@@ -209,7 +209,7 @@ export function NfciYtdChart() {
 
           {payload?.freshness === "stale" && (
             <Badge variant="outline" className="mt-3 border-[#dfcfaa] bg-[#f5ecd8] text-[#805c22]">
-              {t("nfci.staleBadge")}
+              {t(payload.lastKnown ? "common.lastKnown" : "nfci.staleBadge")}
             </Badge>
           )}
         </CardContent>

@@ -1,4 +1,4 @@
-import { fetchBeaReadings } from "./adapters/bea";
+import { fetchBeaReadingsWithFredFallback } from "./adapters/bea-with-fred-fallback";
 import { fetchBlsReadingsWithFredFallback } from "./adapters/bls-with-fred-fallback";
 import { fetchCensusReadings } from "./adapters/census";
 import { fetchFredReadings } from "./adapters/fred";
@@ -14,6 +14,68 @@ import {
 } from "./cache";
 import { FEATURED_SOURCE_DEFINITIONS } from "./source-registry";
 import type { AdapterOptions, IndicatorApiResponse, IndicatorReading } from "./types";
+
+// Keep the outage snapshot bounded: it is only a short-lived continuity aid, not a
+// second provider cache. A successful upstream reading refreshes this key; fallback
+// reads intentionally never write it back (or extend its TTL).
+export const LAST_KNOWN_READING_TTL_SECONDS = 7 * 24 * 60 * 60;
+
+function lastKnownCacheKey(id: string) {
+  return `readings:last-known:v1:${id}`;
+}
+
+function isNumericReading(reading: IndicatorReading) {
+  return reading.freshness !== "unavailable" && typeof reading.value === "number" && Number.isFinite(reading.value);
+}
+
+async function recoverLastKnownReadings(
+  readings: IndicatorReading[],
+  cache: IndicatorDataCache | undefined,
+  cachedIds: ReadonlySet<string>,
+): Promise<IndicatorReading[]> {
+  if (!cache) return readings;
+
+  // Only upstream values seed the snapshot. In particular, do not re-save a prior
+  // fallback, which would make repeated outages extend the TTL indefinitely.
+  await Promise.all(
+    readings
+      .filter((reading) => isNumericReading(reading) && !reading.lastKnown && reading.providerShort !== "Polymarket")
+      .map(async (reading) => {
+        try {
+          const key = lastKnownCacheKey(reading.id);
+          if (cachedIds.has(reading.id) && await cache.get<IndicatorReading>(key) !== null) return;
+          await cache.set(key, reading, LAST_KNOWN_READING_TTL_SECONDS);
+        } catch {
+          // A snapshot is best-effort; the current provider result remains usable.
+        }
+      }),
+  );
+
+  return Promise.all(
+    readings.map(async (reading) => {
+      if (
+        reading.freshness !== "unavailable" ||
+        reading.errorCode === "configuration-required" ||
+        reading.providerShort === "Polymarket"
+      ) {
+        return reading;
+      }
+      try {
+        const cached = await cache.get<IndicatorReading>(lastKnownCacheKey(reading.id));
+        if (!cached || !isNumericReading(cached)) return reading;
+        return {
+          ...cached,
+          freshness: "stale" as const,
+          lastKnown: true as const,
+          errorCode: undefined,
+          errorMessage: undefined,
+        };
+      } catch {
+        return reading;
+      }
+    }),
+  );
+}
 
 export async function loadIndicatorReadings(
   options: AdapterOptions & {
@@ -47,7 +109,7 @@ export async function loadIndicatorReadings(
     }),
     loadCachedProvider({
       cache: options.cache,
-      cacheKey: "readings:v1:bls",
+      cacheKey: "readings:v2:bls",
       ttlSeconds: PROVIDER_CACHE_TTL_SECONDS.bls,
       loader: () => fetchBlsReadingsWithFredFallback(blsSources, {
         fetcher: options.fetcher,
@@ -62,7 +124,11 @@ export async function loadIndicatorReadings(
           cache: options.cache,
           cacheKey: "readings:v2:bea",
           ttlSeconds: PROVIDER_CACHE_TTL_SECONDS.bea,
-          loader: () => fetchBeaReadings(beaSources, options.beaApiKey, options),
+          loader: () => fetchBeaReadingsWithFredFallback(beaSources, {
+            ...options,
+            beaApiKey: options.beaApiKey,
+            fredApiKey: options.fredApiKey,
+          }),
           shouldCache: (readings) =>
             readings.every((reading) => reading.freshness !== "unavailable"),
         })
@@ -114,21 +180,20 @@ export async function loadIndicatorReadings(
     { provider: "polymarket", status: polymarketResult.status },
   ];
 
-  const readings = [
-    ...fredResult.value,
-    ...blsResult.value,
-    ...beaResult.value,
-    ...censusResult.value,
-    ...treasuryResult.value,
-    ...nasdaqResult.value,
-    ...polymarketResult.value,
-  ]
+  const providerResults = [fredResult, blsResult, beaResult, censusResult, treasuryResult, nasdaqResult, polymarketResult];
+  const cachedIds = new Set(providerResults
+    .filter((result) => result.status === "hit")
+    .flatMap((result) => result.value.map((reading) => reading.id)));
+  const readings = await recoverLastKnownReadings(providerResults
+    .flatMap((result) => result.value)
     .filter((reading): reading is IndicatorReading => reading !== null)
     .sort((a, b) => {
       const aSource = FEATURED_SOURCE_DEFINITIONS.findIndex((source) => source.id === a.id);
       const bSource = FEATURED_SOURCE_DEFINITIONS.findIndex((source) => source.id === b.id);
       return aSource - bSource;
-    });
+    }),
+    options.cache, cachedIds,
+  );
 
   return {
     generatedAt: now.toISOString(),

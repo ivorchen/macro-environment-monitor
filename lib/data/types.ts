@@ -57,8 +57,11 @@ export type IndicatorReading = {
   unit: string;
   transformation: string;
   observationDate: string | null;
+  latestSourceObservationDate?: string;
   fetchedAt: string;
   freshness: ReadingFreshness;
+  /** True when this numeric value was recovered from the bounded outage snapshot. */
+  lastKnown?: true;
   sourceUrl: string;
   seriesId: string | null;
   errorCode?: "configuration-required" | "source-failed" | "missing-observation";

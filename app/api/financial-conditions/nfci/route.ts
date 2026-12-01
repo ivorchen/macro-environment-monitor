@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json(payload, {
     headers: {
-      "Cache-Control": payload.freshness === "unavailable"
+      "Cache-Control": payload.freshness === "unavailable" || payload.lastKnown
         ? "private, no-store"
         : "public, s-maxage=21600, stale-while-revalidate=43200",
       "X-Data-Cache": `${payload.cache.backend}; status=${payload.cache.status}`,

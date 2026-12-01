@@ -37,6 +37,6 @@ The server fetches these token-free Hedge Fund Monitor series once per day and c
 - `FPF-ASSETCLASS_EQUITIES_LGNE_SUM`
 - `FPF-ASSETCLASS_EQUITIES_SGNE_SUM`
 
-OFR publishes the underlying Form PF aggregates quarterly. One-week and one-month changes are therefore not calculated for this provider; the UI displays quarter-over-quarter and one-year changes. Historical observations are aggregated, rounded, masked, and subject to revision. Source methodology: <https://www.financialresearch.gov/hedge-fund-monitor/datasets/fpf/>.
+OFR publishes the underlying Form PF aggregates quarterly. The public panel displays quarter-over-quarter and one-year changes. A momentum long/short ratio requires a separately configured licensed feed that supplies that metric. Historical observations are aggregated, rounded, masked, and subject to revision. [OFR source methodology](https://www.financialresearch.gov/hedge-fund-monitor/datasets/fpf/).
 
 Endpoint: `GET /api/positioning/prime-book?range=3M&provider=Licensed%20provider%20name`.

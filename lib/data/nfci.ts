@@ -32,6 +32,7 @@ export type NfciYtdResponse = {
   statistics: NfciStatistics | null;
   observationDate: string | null;
   freshness: "fresh" | "stale" | "unavailable";
+  lastKnown?: true;
   errorCode?: "configuration-required" | "source-failed" | "missing-observation";
   errorMessage?: string;
   cache: {
@@ -46,7 +47,12 @@ type FredHistoryPayload = {
 };
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
+// A Friday observation is released the following Wednesday, or Thursday on
+// some holiday weeks. Allow that lag plus one week for the next release.
+const CURRENT_YEAR_FRESHNESS_MS = 14 * DAY_MS;
 const DIRECTION_EPSILON = 0.02;
+
+type NfciHistory = Omit<NfciYtdResponse, "cache" | "freshness" | "lastKnown">;
 
 function validDate(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
@@ -59,7 +65,10 @@ export function normalizeNfciPoints(
   const byDate = new Map<string, number>();
   for (const observation of observations) {
     const date = typeof observation.date === "string" ? observation.date : "";
-    const value = Number(observation.value);
+    const raw = observation.value;
+    const value = typeof raw === "number" || (typeof raw === "string" && raw.trim())
+      ? Number(raw)
+      : Number.NaN;
     if (!validDate(date) || !Number.isFinite(value) || Number(date.slice(0, 4)) !== year) continue;
     byDate.set(date, value);
   }
@@ -101,7 +110,7 @@ function unavailable(options: {
   year: number;
   errorCode: NonNullable<NfciYtdResponse["errorCode"]>;
   errorMessage: string;
-}): Omit<NfciYtdResponse, "cache"> {
+}): NfciHistory {
   return {
     generatedAt: options.now.toISOString(),
     year: options.year,
@@ -112,7 +121,6 @@ function unavailable(options: {
     points: [],
     statistics: null,
     observationDate: null,
-    freshness: "unavailable",
     errorCode: options.errorCode,
     errorMessage: options.errorMessage,
   };
@@ -123,7 +131,7 @@ async function fetchNfciHistory(options: {
   fredApiKey?: string;
   fetcher: typeof fetch;
   now: Date;
-}): Promise<Omit<NfciYtdResponse, "cache">> {
+}): Promise<NfciHistory> {
   if (!options.fredApiKey) {
     return unavailable({
       now: options.now,
@@ -161,9 +169,6 @@ async function fetchNfciHistory(options: {
         errorMessage: `FRED returned no numeric NFCI observations for ${options.year}.`,
       });
     }
-    const observationTime = Date.parse(`${statistics.latest.date}T00:00:00Z`);
-    const historicalYear = options.year < options.now.getUTCFullYear();
-
     return {
       generatedAt: options.now.toISOString(),
       year: options.year,
@@ -174,9 +179,6 @@ async function fetchNfciHistory(options: {
       points,
       statistics,
       observationDate: statistics.latest.date,
-      freshness: historicalYear || options.now.getTime() - observationTime <= 10 * DAY_MS
-        ? "fresh"
-        : "stale",
     };
   } catch (error) {
     return unavailable({
@@ -201,6 +203,7 @@ export async function loadNfciYtd(options: {
     cache: options.cache,
     cacheKey: `financial-conditions:nfci:${year}:v1`,
     ttlSeconds: year < now.getUTCFullYear() ? 7 * 24 * 60 * 60 : 6 * 60 * 60,
+    lastKnownTtlSeconds: options.fredApiKey ? 30 * 24 * 60 * 60 : undefined,
     loader: () => fetchNfciHistory({
       year,
       fredApiKey: options.fredApiKey,
@@ -210,8 +213,20 @@ export async function loadNfciYtd(options: {
     shouldCache: (payload) => payload.points.length > 0,
   });
 
+  const { observationDate } = result.value;
+  const isHistorical = year < now.getUTCFullYear();
+  const observationTime = observationDate ? Date.parse(`${observationDate}T00:00:00Z`) : null;
+  let freshness: NfciYtdResponse["freshness"] = "unavailable";
+  if (observationTime !== null) {
+    freshness = isHistorical || now.getTime() - observationTime <= CURRENT_YEAR_FRESHNESS_MS
+      ? "fresh"
+      : "stale";
+  }
+
   return {
     ...result.value,
+    freshness: result.lastKnown ? "stale" : freshness,
+    ...(result.lastKnown ? { lastKnown: true } : {}),
     cache: {
       backend: options.cache?.backend ?? "none",
       status: result.status,

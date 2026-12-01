@@ -107,6 +107,8 @@ export type SenateDataQuality = {
   invalidDates: number;
   invalidAmountRanges: number;
   truncated: boolean;
+  coverageStartDate: string | null;
+  coverageEndDate: string | null;
   notes: string[];
 };
 
@@ -125,6 +127,7 @@ export type SenateTradesResponse = {
   };
   lastSuccessfulRefresh: string | null;
   freshness: "fresh" | "stale" | "unavailable";
+  lastKnown?: true;
   overview: {
     eligiblePurchases: number;
     distinctSenatorHouseholds: number;
@@ -143,9 +146,10 @@ export type SenateTradesResponse = {
   };
 };
 
-type SenateDataset = Omit<SenateTradesResponse, "window" | "windowStart" | "overview" | "bipartisan" | "popularByParty" | "transactions" | "cache"> & {
+type SenateDataset = Omit<SenateTradesResponse, "window" | "windowStart" | "overview" | "bipartisan" | "popularByParty" | "transactions" | "cache" | "quality" | "lastKnown"> & {
   allTransactions: NormalizedSenateTransaction[];
   rawRecords: RawSenateDisclosure[];
+  quality: Omit<SenateDataQuality, "coverageStartDate" | "coverageEndDate">;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
@@ -672,6 +676,7 @@ export async function loadSenateTrades(options: {
     cache: options.cache,
     cacheKey: "senate-trades:dataset:v1",
     ttlSeconds: 6 * 60 * 60,
+    lastKnownTtlSeconds: options.fmpApiKey ? 14 * 24 * 60 * 60 : undefined,
     loader: () => loadDataset({
       fmpApiKey: options.fmpApiKey,
       requestGate: options.requestGate,
@@ -681,8 +686,12 @@ export async function loadSenateTrades(options: {
     shouldCache: (dataset) => dataset.allTransactions.length > 0,
   });
   const windowStart = senateWindowStart(window, now);
-  const transactions = result.value.allTransactions.filter((transaction) => transaction.transactionDate >= windowStart);
+  const inWindow = result.value.allTransactions.filter((transaction) => transaction.transactionDate >= windowStart);
+  const transactions = result.lastKnown
+    ? inWindow.map((transaction) => ({ ...transaction, freshness: "stale" as const }))
+    : inWindow;
   const aggregates = calculateSenateAggregates(transactions);
+  const disclosureDates = result.value.allTransactions.map((transaction) => transaction.disclosureDate).sort();
 
   return {
     generatedAt: result.value.generatedAt,
@@ -692,10 +701,15 @@ export async function loadSenateTrades(options: {
     status: result.value.status,
     source: result.value.source,
     lastSuccessfulRefresh: result.value.lastSuccessfulRefresh,
-    freshness: result.value.freshness,
+    freshness: result.lastKnown ? "stale" : result.value.freshness,
+    ...(result.lastKnown ? { lastKnown: true } : {}),
     ...aggregates,
     transactions,
-    quality: result.value.quality,
+    quality: {
+      ...result.value.quality,
+      coverageStartDate: disclosureDates[0] ?? null,
+      coverageEndDate: disclosureDates.at(-1) ?? null,
+    },
     errorCode: result.value.errorCode,
     errorMessage: result.value.errorMessage,
     cache: {

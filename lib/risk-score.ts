@@ -28,6 +28,7 @@ export type RiskScoreResponse = {
   score: number | null;
   zone: RiskZone | "unavailable";
   coverage: number;
+  includesLastKnownInputs?: true;
   components: RiskScoreComponent[];
   weeklyBaseline?: WeeklyRiskBaseline;
 };
@@ -188,6 +189,13 @@ export function calculateRiskScore(options: {
     ...item,
     contribution: item.score === null || !availableWeight ? null : round(item.score * item.weight / availableWeight, 1),
   }));
+  const lastKnownIds = new Set(readings.filter((reading) => reading.lastKnown).map((reading) => reading.id));
+  if (twoYear?.lastKnown || tenYear?.lastKnown) lastKnownIds.add("rates-10y-minus-2y");
+  if (options.nfci?.lastKnown) {
+    lastKnownIds.add("nfci-level");
+    lastKnownIds.add("nfci-four-week-change");
+  }
+  const includesLastKnownInputs = components.some((item) => item.usedInputIds?.some((id) => lastKnownIds.has(id)));
 
   return {
     generatedAt: options.generatedAt ?? new Date().toISOString(),
@@ -195,6 +203,7 @@ export function calculateRiskScore(options: {
     score,
     zone: score === null ? "unavailable" : riskZone(score),
     coverage: round((usedInputs / expectedInputs) * 100),
+    ...(includesLastKnownInputs ? { includesLastKnownInputs: true } : {}),
     components: normalizedComponents,
   };
 }

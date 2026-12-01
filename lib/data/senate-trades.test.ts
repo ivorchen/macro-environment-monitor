@@ -146,7 +146,7 @@ describe("loadSenateTrades", () => {
     </contact_information>`;
     const records = [
       raw({ senateID: "D1", link: "https://efdsearch.senate.gov/search/view/ptr/a" }),
-      raw({ senateID: "R1", link: "https://efdsearch.senate.gov/search/view/ptr/b" }),
+      raw({ senateID: "R1", disclosureDate: "2026-08-22", link: "https://efdsearch.senate.gov/search/view/ptr/b" }),
     ];
     const fetcher = async (input: URL | RequestInfo) => {
       const url = String(input);
@@ -163,7 +163,11 @@ describe("loadSenateTrades", () => {
       now: new Date("2026-08-30T12:00:00Z"),
     });
     expect(response.status).toBe("ready");
-    expect(response.quality.rawRecords).toBe(2);
+    expect(response.quality).toMatchObject({
+      rawRecords: 2,
+      coverageStartDate: "2026-08-20",
+      coverageEndDate: "2026-08-22",
+    });
     expect(response.bipartisan[0]).toMatchObject({ ticker: "ACME", democraticBuyers: 1, republicanBuyers: 1 });
     expect(response.ruleVersion).toBe("senate-purchases-v1");
   });

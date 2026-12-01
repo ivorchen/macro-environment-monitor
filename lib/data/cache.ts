@@ -40,20 +40,41 @@ export const PROVIDER_CACHE_TTL_SECONDS: Record<CacheProvider, number> = {
 export async function loadCachedProvider<T>(options: {
   cache?: IndicatorDataCache;
   cacheKey: string;
-  ttlSeconds: number;
+  ttlSeconds: number | ((value: T) => number);
+  lastKnownTtlSeconds?: number;
   loader: () => Promise<T>;
   shouldCache: (value: T) => boolean;
-}): Promise<{ value: T; status: CacheResultStatus }> {
+}): Promise<{ value: T; status: CacheResultStatus; lastKnown?: true }> {
   if (!options.cache) {
     return { value: await options.loader(), status: "bypass" };
   }
 
-  const cached = await options.cache.get<T>(options.cacheKey);
-  if (cached !== null) return { value: cached, status: "hit" };
+  const { cache, cacheKey, lastKnownTtlSeconds } = options;
+  const lastKnownKey = `${cacheKey}:last-known`;
+  const getLastKnown = () => lastKnownTtlSeconds ? cache.get<T>(lastKnownKey) : Promise.resolve(null);
+  const cached = await cache.get<T>(cacheKey);
+  if (cached !== null) {
+    if (lastKnownTtlSeconds && options.shouldCache(cached) && await getLastKnown() === null) {
+      await cache.set(lastKnownKey, cached, lastKnownTtlSeconds);
+    }
+    return { value: cached, status: "hit" };
+  }
 
-  const value = await options.loader();
+  let value: T;
+  try {
+    value = await options.loader();
+  } catch (error) {
+    const lastKnown = await getLastKnown();
+    if (lastKnown === null) throw error;
+    return { value: lastKnown, status: "miss", lastKnown: true };
+  }
   if (options.shouldCache(value)) {
-    await options.cache.set(options.cacheKey, value, options.ttlSeconds);
+    const ttlSeconds = typeof options.ttlSeconds === "function" ? options.ttlSeconds(value) : options.ttlSeconds;
+    if (lastKnownTtlSeconds) await cache.set(lastKnownKey, value, lastKnownTtlSeconds);
+    await cache.set(cacheKey, value, ttlSeconds);
+  } else {
+    const lastKnown = await getLastKnown();
+    if (lastKnown !== null) return { value: lastKnown, status: "miss", lastKnown: true };
   }
   return { value, status: "miss" };
 }

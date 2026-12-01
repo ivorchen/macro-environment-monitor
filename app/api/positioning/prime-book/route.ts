@@ -20,7 +20,9 @@ export async function GET(request: NextRequest) {
   });
   return NextResponse.json(payload, {
     headers: {
-      "Cache-Control": payload.freshness === "unavailable" ? "private, no-store" : "private, max-age=300",
+      "Cache-Control": payload.freshness === "unavailable" || payload.lastKnown
+        ? "private, no-store"
+        : "private, max-age=300",
     },
   });
 }

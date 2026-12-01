@@ -276,6 +276,12 @@ const BLS_FRED_FALLBACK_SERIES: Readonly<Record<string, string>> = {
   "labor-unemployment": "UNRATE",
 };
 
+const BEA_FRED_FALLBACK_SERIES: Readonly<Record<string, string>> = {
+  // PCEPILFE is the FRED mirror of BEA NIPA T20804 line 25 (monthly,
+  // seasonally adjusted core PCE price index).
+  "inflation-core-pce": "PCEPILFE",
+};
+
 export function fredFallbackForBlsSource(
   source: IndicatorSourceDefinition,
 ): IndicatorSourceDefinition | null {
@@ -292,6 +298,25 @@ export function fredFallbackForBlsSource(
     adapter: "fred",
     integration: "credential-required",
     revisionPolicy: "BLS data retrieved through FRED can be revised. Historical reviews retain the retrieved value and retrieval timestamp.",
+  };
+}
+
+export function fredFallbackForBeaSource(
+  source: IndicatorSourceDefinition,
+): IndicatorSourceDefinition | null {
+  const seriesId = BEA_FRED_FALLBACK_SERIES[source.id];
+  if (!seriesId) return null;
+
+  return {
+    ...source,
+    provider: "Federal Reserve Bank of St. Louis (FRED), sourced from BEA",
+    providerShort: "FRED / BEA",
+    classification: "aggregated-public",
+    seriesId,
+    sourceUrl: `https://fred.stlouisfed.org/series/${seriesId}`,
+    adapter: "fred",
+    integration: "credential-required",
+    revisionPolicy: "BEA data retrieved through FRED can be revised. Historical reviews retain the retrieved value and retrieval timestamp.",
   };
 }
 

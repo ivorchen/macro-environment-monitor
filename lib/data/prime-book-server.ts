@@ -27,15 +27,18 @@ export async function loadPrimeBook(options: {
 
   let ofrObservations: PrimeBookRawObservation[] = [];
   let ofrError: string | null = null;
+  let ofrLastKnown = false;
   try {
     const result = await loadCachedProvider({
       cache: options.cache,
       cacheKey: "positioning:ofr-form-pf:v1",
       ttlSeconds: 24 * 60 * 60,
+      lastKnownTtlSeconds: 180 * 24 * 60 * 60,
       loader: () => fetchOfrFormPfObservations({ fetcher: options.fetcher, now: options.now }),
       shouldCache: (observations) => observations.length > 0,
     });
     ofrObservations = result.value;
+    ofrLastKnown = result.lastKnown === true;
   } catch (error) {
     ofrError = error instanceof Error ? error.message : "OFR Form PF request failed.";
   }
@@ -50,6 +53,9 @@ export async function loadPrimeBook(options: {
   });
   if (response.freshness === "unavailable" && ofrError) {
     return { ...response, errorCode: "source-failed" as const, errorMessage: ofrError };
+  }
+  if (response.sourceMode === "public-form-pf" && response.latest && ofrLastKnown) {
+    return { ...response, freshness: "stale" as const, lastKnown: true as const };
   }
   return response;
 }

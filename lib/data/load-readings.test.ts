@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { IndicatorDataCache } from "./cache";
 import { loadIndicatorReadings } from "./load-readings";
+import { LAST_KNOWN_READING_TTL_SECONDS } from "./load-readings";
 import type { IndicatorReading } from "./types";
 
 const now = new Date("2026-08-18T12:00:00Z");
@@ -40,7 +41,7 @@ describe("indicator provider configuration", () => {
     const fetcher = vi.fn() as unknown as typeof fetch;
     const response = await loadIndicatorReadings({
       cache: createCache({
-        "readings:v1:bls": [],
+        "readings:v2:bls": [],
         "readings:v2:treasury": [],
         "readings:v3:nasdaq": [cachedReading("breadth-equal-weight", "Nasdaq")],
         "readings:v1:polymarket": [cachedReading("rates-polymarket-september-fed", "Polymarket")],
@@ -67,7 +68,7 @@ describe("indicator provider configuration", () => {
       beaApiKey: "bea-key",
       censusApiKey: "census-key",
       cache: createCache({
-        "readings:v1:bls": [],
+        "readings:v2:bls": [],
         "readings:v2:bea": [cachedReading("inflation-core-pce", "BEA")],
         "readings:v2:census": [cachedReading("growth-retail-sales", "Census")],
         "readings:v2:treasury": [],
@@ -87,5 +88,64 @@ describe("indicator provider configuration", () => {
     );
     expect(response.cache.hits).toEqual(["bls", "bea", "census", "treasury", "nasdaq", "polymarket"]);
     expect(fetcher).not.toHaveBeenCalled();
+  });
+});
+
+describe("bounded last-known outage snapshots", () => {
+  it("recovers a numeric reading during an outage, does not refresh fallback TTL, and expires it", async () => {
+    const writes = new Map<string, { value: unknown; expiresAt: number }>();
+    let clock = now.getTime();
+    const valid = cachedReading("liquidity-tga", "Treasury");
+    const unavailable = { ...valid, value: null, displayValue: "Unavailable", freshness: "unavailable" as const, errorCode: "source-failed" as const };
+    const values: Record<string, unknown> = {
+      "readings:v2:bls": [],
+      "readings:v2:treasury": [valid],
+      "readings:v3:nasdaq": [],
+      "readings:v1:polymarket": [],
+    };
+    const cache: IndicatorDataCache = {
+      backend: "redis",
+      async get<T>(key: string) {
+        const saved = writes.get(key);
+        if (saved) {
+          if (saved.expiresAt <= clock) {
+            writes.delete(key);
+            return null;
+          }
+          return saved.value as T;
+        }
+        return (key in values ? values[key] : null) as T | null;
+      },
+      async set<T>(key: string, value: T, ttlSeconds: number) {
+        writes.set(key, { value, expiresAt: clock + ttlSeconds * 1_000 });
+      },
+    };
+
+    await loadIndicatorReadings({ cache, now: new Date(clock) });
+    const saved = writes.get("readings:last-known:v1:liquidity-tga");
+    expect(saved?.expiresAt).toBe(clock + LAST_KNOWN_READING_TTL_SECONDS * 1_000);
+    clock += 60_000;
+    await loadIndicatorReadings({ cache, now: new Date(clock) });
+    expect(writes.get("readings:last-known:v1:liquidity-tga")?.expiresAt).toBe(saved?.expiresAt);
+
+    values["readings:v2:treasury"] = [unavailable];
+    clock += 60 * 60 * 1_000;
+    const fallback = await loadIndicatorReadings({ cache, now: new Date(clock) });
+    expect(fallback.readings.find((reading) => reading.id === "liquidity-tga")).toMatchObject({
+      value: valid.value,
+      providerShort: "Treasury",
+      observationDate: valid.observationDate,
+      fetchedAt: valid.fetchedAt,
+      freshness: "stale",
+      lastKnown: true,
+    });
+    expect(writes.get("readings:last-known:v1:liquidity-tga")?.expiresAt).toBe(saved?.expiresAt);
+
+    clock = (saved?.expiresAt ?? clock) + 1;
+    const expired = await loadIndicatorReadings({ cache, now: new Date(clock) });
+    expect(expired.readings.find((reading) => reading.id === "liquidity-tga")).toMatchObject({
+      freshness: "unavailable",
+      errorCode: "source-failed",
+    });
   });
 });

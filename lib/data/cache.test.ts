@@ -62,6 +62,41 @@ describe("provider data cache", () => {
     expect(cache.set).not.toHaveBeenCalled();
   });
 
+  it("retains the last successful dataset through refresh failure and stops serving it when it expires", async () => {
+    const active = "dataset";
+    const retained = `${active}:last-known`;
+    const prior = { readings: [1], fetchedAt: "2026-11-30" };
+    const next = { readings: [2], fetchedAt: "2026-12-01" };
+    const entries = new Map<string, unknown>([[active, prior]]);
+    const cache: IndicatorDataCache = {
+      backend: "redis",
+      get: async <T>(key: string) => (entries.get(key) ?? null) as T | null,
+      set: vi.fn(async (key, value) => { entries.set(key, value); }),
+    };
+    const loader = vi.fn<() => Promise<typeof prior>>();
+    const options = {
+      cache, cacheKey: active, ttlSeconds: 1_800, lastKnownTtlSeconds: 86_400,
+      loader, shouldCache: (value: typeof prior) => value.readings.length > 0,
+    };
+    expect(await loadCachedProvider(options)).toEqual({ value: prior, status: "hit" });
+    expect(cache.set).toHaveBeenCalledWith(retained, prior, 86_400);
+    entries.delete(active);
+
+    loader.mockRejectedValueOnce(new Error("Network timeout"));
+    expect(await loadCachedProvider(options)).toEqual({ value: prior, status: "miss", lastKnown: true });
+    const empty = { readings: [], fetchedAt: "2026-12-01" };
+    loader.mockResolvedValueOnce(empty);
+    expect(await loadCachedProvider(options)).toEqual({ value: prior, status: "miss", lastKnown: true });
+    expect(cache.set).toHaveBeenCalledTimes(1);
+
+    entries.delete(retained);
+    loader.mockResolvedValueOnce(empty);
+    expect(await loadCachedProvider(options)).toEqual({ value: empty, status: "miss" });
+    loader.mockResolvedValueOnce(next);
+    expect(await loadCachedProvider(options)).toEqual({ value: next, status: "miss" });
+    expect(entries.get(retained)).toEqual(next);
+  });
+
   it("bypasses cache cleanly when Redis is not configured", async () => {
     const result = await loadCachedProvider({
       cacheKey: "readings:v1:fred",

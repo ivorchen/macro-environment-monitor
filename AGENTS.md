@@ -52,6 +52,10 @@ At runtime the service depends only on **Redis** (`REDIS_URL`) and configured **
 - Localize dashboard controls, statuses, and dates across all three locales. Preserve provider names, ticker symbols, raw source payloads, user notes, and verbatim report text.
 - Keep credentials in gitignored `.env.local` and generated reports under their ignored output paths. Keep `data/` bundled in the Docker runner stage (`Dockerfile`).
 
+## Production Docker builds
+
+Build production Docker images from a clean checkout of GitHub's `main` branch. Push release changes to `main` before building the image for deployment.
+
 ## Quick checks
 
 Use Node.js 22 from `.nvmrc` and the pnpm version pinned in `package.json`. Run `docker compose --env-file .env.local up --build -d` for the full self-contained stack (app + Redis), or `pnpm redis:up` + `pnpm dev` for local development. Run `pnpm check` for tests, lint, and the production build.

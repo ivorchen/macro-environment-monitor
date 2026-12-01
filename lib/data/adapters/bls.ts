@@ -105,7 +105,11 @@ export async function fetchBlsReadings(
         return unavailableReading(source, "missing-observation", "BLS returned insufficient data for this calculation.", now);
       }
 
-      return createReading(source, resolved.value, observationDate(resolved.datum), now);
+      const reading = createReading(source, resolved.value, observationDate(resolved.datum), now);
+      if (source.calculation === "year-over-year-percent" && resolved.datum !== data[0]) {
+        reading.latestSourceObservationDate = observationDate(data[0]);
+      }
+      return reading;
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "BLS request failed.";

@@ -113,13 +113,14 @@ All keys are prefixed by `REDIS_KEY_PREFIX` (default: `macro-monitor`). Implemen
 | Key pattern (after `<prefix>:`) | TTL | Purpose |
 | --- | --- | --- |
 | `readings:v2:fred` | 1 hour | Featured FRED readings |
-| `readings:v1:bls` | 12 hours | BLS readings (or FRED fallback) |
-| `readings:v2:bea` | 12 hours | BEA Core PCE |
+| `readings:v2:bls` | 12 hours | BLS readings (or FRED fallback), including missing year-over-year comparison dates |
+| `readings:v2:bea` | 12 hours | BEA Core PCE (or FRED fallback) |
 | `readings:v2:census` | 12 hours | Census retail sales |
 | `readings:v2:treasury` | 1 hour | Treasury TGA & auction offering |
 | `readings:v3:nasdaq` | 6 hours | ETF relative-strength pairs |
 | `readings:v1:polymarket` | 15 minutes | Next Fed decision distribution |
-| `market-snapshot:v3` | 55 min (market) / 6 hours (off-hours) | 9-card cross-asset snapshot |
+| `market-fmp-quote:v1:<symbol>` | 75 min (market) / up to 6 hours (off-hours) | Successful FMP quote kept separately from snapshot retry state |
+| `market-snapshot:v4` | 55 min through the weekday evening / up to 6 hours otherwise | Nine market cards, with shorter expiry for missing values and expiry by the UTC quota reset |
 | `financial-conditions:nfci:<year>:v1` | 6 hours (current yr) / 7 days (past yr) | Weekly NFCI points |
 | `economic-calendar:v1:<windowStart>` | 6 hours | Upcoming FRED release dates |
 | `positioning:ofr-form-pf:v1` | 24 hours | OFR Form PF quarterly aggregate |

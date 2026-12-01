@@ -176,6 +176,22 @@ export function SenateTradesPanel() {
 
       {payload && payload.status !== "unavailable" && (
         <>
+          {payload.lastKnown && (
+            <Badge variant="outline" className="border-[#dfcfaa] text-[#805c22]">{t("common.lastKnown")}</Badge>
+          )}
+          {payload.quality.truncated && (
+            <p className="rounded-lg border border-[var(--tm-border)] px-4 py-3 text-xs text-[var(--tm-ink-secondary)]">
+              {t("senate.partialCoverage")}
+              {payload.quality.coverageStartDate && payload.quality.coverageEndDate && (
+                <span className="ml-1">
+                  {t("senate.coverageRange", {
+                    start: formatDate(payload.quality.coverageStartDate, intlLocale, t("common.unavailable")),
+                    end: formatDate(payload.quality.coverageEndDate, intlLocale, t("common.unavailable")),
+                  })}
+                </span>
+              )}
+            </p>
+          )}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {[
               { label: t("senate.eligible"), value: String(payload.overview.eligiblePurchases), isRefresh: false },
@@ -243,7 +259,7 @@ export function SenateTradesPanel() {
                     </tbody>
                   </table>
                   {!payload.bipartisan.length && (
-                    <p className="py-10 text-center text-xs text-[#74817b]">{t("senate.noBipartisan")}</p>
+                    <p className="py-10 text-center text-xs text-[#74817b]">{t(payload.quality.truncated ? "senate.noBipartisanInSample" : "senate.noBipartisan")}</p>
                   )}
                 </div>
               </CardContent>
@@ -271,7 +287,7 @@ export function SenateTradesPanel() {
                           </button>
                         </li>
                       ))}
-                      {!payload.popularByParty[partyName].length && <li className="text-[10px] text-[#718079]">{t("senate.noEligible")}</li>}
+                      {!payload.popularByParty[partyName].length && <li className="text-[10px] text-[#718079]">{t(payload.quality.truncated ? "senate.noneInSample" : "senate.noEligible")}</li>}
                     </ol>
                   </div>
                 ))}

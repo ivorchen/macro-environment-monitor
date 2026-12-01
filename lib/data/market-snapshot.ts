@@ -27,6 +27,7 @@ export type MarketSnapshotItem = {
   sourceUrl: string;
   status: "fresh" | "stale" | "unavailable";
   tone: "positive" | "negative" | "neutral";
+  lastKnown?: true;
   errorMessage?: string;
 };
 
@@ -67,6 +68,9 @@ const FRED_SERIES = {
   realYield: "DFII10",
   highYield: "BAMLH0A0HYM2",
   vix: "VIXCLS",
+  // Daily Coinbase BTC/USD. Gold uses the GLD ETF history below as an
+  // explicitly labeled investable proxy rather than a retired spot series.
+  btc: "CBBTCUSD",
 } as const;
 
 function numeric(value: unknown): value is number {
@@ -268,24 +272,77 @@ function marketItem(options: {
   };
 }
 
-export function marketSnapshotCacheTtlSeconds(now: Date) {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: "America/New_York",
-      weekday: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    })
-      .formatToParts(now)
-      .filter((part) => part.type !== "literal")
-      .map((part) => [part.type, part.value]),
+function marketDayAndMinute(now: Date) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now).map(({ type, value }) => [type, value]));
+  return {
+    weekday: parts.weekday !== "Sat" && parts.weekday !== "Sun",
+    minute: Number(parts.hour) * 60 + Number(parts.minute),
+  };
+}
+
+const MARKET_OPEN_MINUTE = 9 * 60 + 30;
+const OFF_HOURS_SECONDS = 6 * 60 * 60;
+const SNAPSHOT_REFRESH_SECONDS = 55 * 60;
+const LAST_KNOWN_TTL_SECONDS = 7 * 24 * 60 * 60;
+const LAST_KNOWN_CACHE_PREFIX = "market-snapshot:last-known:v1:";
+
+function lastKnownCacheKey(id: MarketSnapshotItem["id"]) {
+  return `${LAST_KNOWN_CACHE_PREFIX}${id}`;
+}
+
+async function rememberSuccessfulMarkets(
+  cache: IndicatorDataCache | undefined,
+  markets: MarketSnapshotItem[],
+  seedOnly: boolean,
+) {
+  if (!cache) return;
+  await Promise.all(
+    markets
+      .filter((market) => market.value !== null && !market.lastKnown)
+      .map(async (market) => {
+        const key = lastKnownCacheKey(market.id);
+        if (!seedOnly || await cache.get<MarketSnapshotItem>(key) === null) {
+          await cache.set(key, market, LAST_KNOWN_TTL_SECONDS);
+        }
+      }),
   );
-  const weekday = parts.weekday;
-  const minutes = Number(parts.hour) * 60 + Number(parts.minute);
-  const marketWindow =
-    weekday !== "Sat" && weekday !== "Sun" && minutes >= 9 * 60 + 30 && minutes <= 17 * 60;
-  return marketWindow ? 55 * 60 : 6 * 60 * 60;
+}
+
+async function retainLastKnownMarkets(
+  cache: IndicatorDataCache | undefined,
+  markets: MarketSnapshotItem[],
+) {
+  if (!cache) return markets;
+  return Promise.all(markets.map(async (market) => {
+    if (market.status !== "unavailable") return market;
+    const retained = await cache.get<MarketSnapshotItem>(lastKnownCacheKey(market.id));
+    if (!retained || retained.value === null) return market;
+    return {
+      ...retained,
+      status: "stale" as const,
+      lastKnown: true as const,
+      errorMessage: market.errorMessage,
+    };
+  }));
+}
+
+export function marketSnapshotCacheTtlSeconds(now: Date) {
+  const { weekday, minute } = marketDayAndMinute(now);
+  const secondsUntilOpen = weekday && minute < MARKET_OPEN_MINUTE
+    ? (MARKET_OPEN_MINUTE - minute) * 60 - now.getUTCSeconds()
+    : Infinity;
+  const regularRefresh = weekday && minute >= MARKET_OPEN_MINUTE && minute < 20 * 60
+    ? SNAPSHOT_REFRESH_SECONDS
+    : OFF_HOURS_SECONDS;
+  const midnightUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+  const secondsUntilQuotaReset = Math.ceil((midnightUtc - now.getTime()) / 1000);
+  return Math.min(regularRefresh, secondsUntilOpen, secondsUntilQuotaReset);
 }
 
 export async function loadMarketSnapshot(options: {
@@ -298,16 +355,40 @@ export async function loadMarketSnapshot(options: {
 }): Promise<MarketSnapshotResponse> {
   const now = options.now ?? new Date();
   const fetcher = options.fetcher ?? fetch;
+  const { weekday, minute } = marketDayAndMinute(now);
+  const quoteTtlSeconds = weekday && minute >= MARKET_OPEN_MINUTE && minute < 17 * 60
+    ? 75 * 60
+    : OFF_HOURS_SECONDS;
+  const loadFmp = async (symbol: string) => {
+    const result = await loadCachedProvider({
+      cache: options.fmpApiKey && options.requestGate ? options.cache : undefined,
+      cacheKey: `market-fmp-quote:v1:${symbol}`,
+      ttlSeconds: quoteTtlSeconds,
+      loader: () => fetchFmpQuote(symbol, options.fmpApiKey, options.requestGate, fetcher),
+      shouldCache: (quote) => quote.point !== null,
+    });
+    return result.value;
+  };
+  const snapshotTtlSeconds = marketSnapshotCacheTtlSeconds(now);
   const result = await loadCachedProvider({
     cache: options.cache,
-    cacheKey: "market-snapshot:v3",
-    ttlSeconds: marketSnapshotCacheTtlSeconds(now),
+    cacheKey: "market-snapshot:v4",
+    ttlSeconds: (snapshot) => {
+      if (snapshot.markets.some((market) => market.status === "unavailable")) {
+        return Math.min(snapshotTtlSeconds, 15 * 60);
+      }
+      if (snapshot.markets.some((market) => market.provider === "Nasdaq" && market.status === "stale")) {
+        return Math.min(snapshotTtlSeconds, SNAPSHOT_REFRESH_SECONDS);
+      }
+      return snapshotTtlSeconds;
+    },
     loader: async () => {
       const [
         fmpSpx,
         fmpVix,
         fmpGold,
         fmpBtc,
+        nasdaqGold,
         nasdaqRsp,
         nasdaqJnk,
         fredSpx,
@@ -315,12 +396,14 @@ export async function loadMarketSnapshot(options: {
         fredRealYield,
         fredHighYield,
         fredVix,
+        fredBtc,
       ] =
         await Promise.all([
-          fetchFmpQuote("^GSPC", options.fmpApiKey, options.requestGate, fetcher),
-          fetchFmpQuote("^VIX", options.fmpApiKey, options.requestGate, fetcher),
-          fetchFmpQuote("GCUSD", options.fmpApiKey, options.requestGate, fetcher),
-          fetchFmpQuote("BTCUSD", options.fmpApiKey, options.requestGate, fetcher),
+          loadFmp("^GSPC"),
+          loadFmp("^VIX"),
+          loadFmp("GCUSD"),
+          loadFmp("BTCUSD"),
+          fetchNasdaqPoint("GLD", fetcher, now),
           fetchNasdaqPoint("RSP", fetcher, now),
           fetchNasdaqPoint("JNK", fetcher, now),
           fetchFredPoint(FRED_SERIES.spx, options.fredApiKey, fetcher),
@@ -328,30 +411,38 @@ export async function loadMarketSnapshot(options: {
           fetchFredPoint(FRED_SERIES.realYield, options.fredApiKey, fetcher),
           fetchFredPoint(FRED_SERIES.highYield, options.fredApiKey, fetcher),
           fetchFredPoint(FRED_SERIES.vix, options.fredApiKey, fetcher),
+          fetchFredPoint(FRED_SERIES.btc, options.fredApiKey, fetcher),
         ]);
       const spx = fmpSpx.point ? fmpSpx : fredSpx;
       const vix = fmpVix.point ? fmpVix : fredVix;
+      const gold = fmpGold.point ? fmpGold : nasdaqGold;
+      const btc = fmpBtc.point ? fmpBtc : fredBtc;
 
-      return {
-        generatedAt: now.toISOString(),
-        markets: [
+      const markets = [
           marketItem({ id: "spx", symbol: "SPX", name: "S&P 500", result: spx, provider: fmpSpx.point ? "FMP" : "FRED", sourceUrl: fmpSpx.point ? "https://financialmodelingprep.com/" : "https://fred.stlouisfed.org/series/SP500", now, format: "index", move: "percent" }),
           marketItem({ id: "ndx", symbol: "NDX", name: "Nasdaq 100", result: fredNdx, provider: "FRED", sourceUrl: "https://fred.stlouisfed.org/series/NASDAQ100", now, format: "index", move: "percent" }),
           marketItem({ id: "rsp", symbol: "RSP", name: "Equal weight", result: nasdaqRsp, provider: "Nasdaq", sourceUrl: "https://www.nasdaq.com/market-activity/etf/rsp/historical", now, format: "index", move: "percent" }),
           marketItem({ id: "real-yield", symbol: "DFII10", name: "10Y real yield", result: fredRealYield, provider: "FRED", sourceUrl: "https://fred.stlouisfed.org/series/DFII10", now, format: "percent", move: "basis-points", downIsGood: true }),
           marketItem({ id: "hy-oas", symbol: "HY OAS", name: "High yield", result: fredHighYield, provider: "FRED", sourceUrl: "https://fred.stlouisfed.org/series/BAMLH0A0HYM2", now, format: "percent", move: "basis-points", downIsGood: true }),
           marketItem({ id: "vix", symbol: "VIX", name: "Volatility", result: vix, provider: fmpVix.point ? "FMP" : "FRED", sourceUrl: fmpVix.point ? "https://financialmodelingprep.com/" : "https://fred.stlouisfed.org/series/VIXCLS", now, format: "index", move: "percent", downIsGood: true }),
-          marketItem({ id: "gold", symbol: "GCUSD", name: "Gold", result: fmpGold, provider: "FMP", sourceUrl: "https://site.financialmodelingprep.com/developer/docs/stable/commodities-quote", now, format: "currency", move: "percent" }),
+          marketItem({ id: "gold", symbol: fmpGold.point ? "GCUSD" : "GLD", name: fmpGold.point ? "Gold" : "Gold (GLD ETF proxy)", result: gold, provider: fmpGold.point ? "FMP" : "Nasdaq", sourceUrl: fmpGold.point ? "https://site.financialmodelingprep.com/developer/docs/stable/commodities-quote" : "https://www.nasdaq.com/market-activity/etf/gld/historical", now, format: "currency", move: "percent" }),
           marketItem({ id: "jnk", symbol: "JNK", name: "High-yield ETF", result: nasdaqJnk, provider: "Nasdaq", sourceUrl: "https://www.nasdaq.com/market-activity/etf/jnk/historical", now, format: "currency", move: "percent" }),
-          marketItem({ id: "btc", symbol: "BTC", name: "Bitcoin", result: fmpBtc, provider: "FMP", sourceUrl: "https://site.financialmodelingprep.com/developer/docs/stable/cryptocurrency-quote", now, format: "currency", move: "percent" }),
-        ],
+          marketItem({ id: "btc", symbol: "BTC", name: fmpBtc.point ? "Bitcoin" : "Bitcoin (Coinbase daily)", result: btc, provider: fmpBtc.point ? "FMP" : "FRED", sourceUrl: fmpBtc.point ? "https://site.financialmodelingprep.com/developer/docs/stable/cryptocurrency-quote" : "https://fred.stlouisfed.org/series/CBBTCUSD", now, format: "currency", move: "percent" }),
+        ];
+      return {
+        generatedAt: now.toISOString(),
+        markets,
       };
     },
     shouldCache: (snapshot) => snapshot.markets.some((market) => market.value !== null),
   });
 
+  await rememberSuccessfulMarkets(options.cache, result.value.markets, result.status === "hit");
+  const markets = await retainLastKnownMarkets(options.cache, result.value.markets);
+
   return {
     ...result.value,
+    markets,
     cache: {
       backend: options.cache?.backend ?? "none",
       status: result.status,

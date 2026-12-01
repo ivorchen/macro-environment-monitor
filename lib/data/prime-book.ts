@@ -59,6 +59,7 @@ export type PrimeBookResponse = {
     momentumLongShortRatio: PrimeBookMetricSummary | null;
   };
   freshness: PrimeBookFreshness;
+  lastKnown?: true;
   errorCode?: "configuration-required" | "invalid-source-data" | "provider-not-found" | "source-failed";
   errorMessage?: string;
   dataQuality: {

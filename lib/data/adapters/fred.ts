@@ -103,7 +103,11 @@ export async function fetchFredReadings(
           return unavailableReading(source, "missing-observation", "FRED returned insufficient numeric observations for this calculation.", now);
         }
 
-        return createReading(source, resolved.value, resolved.observation.date, now);
+        const reading = createReading(source, resolved.value, resolved.observation.date, now);
+        if (source.calculation === "year-over-year-percent" && resolved.observation !== observations[0]) {
+          reading.latestSourceObservationDate = observations[0].date;
+        }
+        return reading;
       } catch (error) {
         return unavailableReading(
           source,
