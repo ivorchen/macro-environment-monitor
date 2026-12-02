@@ -28,6 +28,16 @@ Add the domain in **Cloudflare → Workers & Pages → macro-environment-monitor
 
 The KV namespace starts empty on first deployment. Historical baselines are bundled, while live caches, recent ICI history, and quota counters accumulate in the new deployment. The Redis-backed Docker launch and offline report publisher commands remain available for operators using Redis.
 
+### GitHub Actions rollout
+
+[Cloudflare Workers CI](.github/workflows/cloudflare.yml) validates pushes to `codex/cloudflare-rollout` and pull requests targeting it. It runs tests, lint, type checking, a Worker build, and Wrangler’s deployment dry run without Cloudflare credentials.
+
+To enable deployment on successful pushes to the rollout branch:
+
+1. In the `cloudflare-production` GitHub environment, set `CLOUDFLARE_APP_URL` to the final HTTPS origin. Add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as secrets. Scope the token to the Cloudflare account that owns the Worker.
+2. For the first production release, supply provider settings as Worker secrets in Cloudflare or as the optional GitHub environment secret `CLOUDFLARE_PROVIDER_SECRETS_JSON`. Its value is a JSON object containing the same provider credentials accepted by the manual deployment command.
+3. Set the repository Actions variable `CLOUDFLARE_DEPLOY_ENABLED` to `true`.
+
 ## Project documentation
 
 - [Agent instructions](AGENTS.md) for entry points and invariants

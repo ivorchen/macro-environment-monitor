@@ -1,0 +1,86 @@
+name: Cloudflare Workers
+
+on:
+  push:
+    branches: [codex/cloudflare-rollout]
+  pull_request:
+    branches: [codex/cloudflare-rollout]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      APP_URL: https://validation.invalid
+      NEXT_TELEMETRY_DISABLED: "1"
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm lint
+      - run: pnpm worker:build
+      - run: pnpm exec tsc --noEmit
+      - name: Dry-run deployment
+        run: pnpm worker:deploy --dry-run
+
+  deploy:
+    name: Deploy production Worker
+    needs: validate
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/codex/cloudflare-rollout' &&
+      vars.CLOUDFLARE_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: cloudflare-production
+    concurrency:
+      group: macro-environment-monitor-cloudflare-production
+      cancel-in-progress: false
+    env:
+      APP_URL: ${{ vars.CLOUDFLARE_APP_URL }}
+      NEXT_TELEMETRY_DISABLED: "1"
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build for the public hostname
+        run: |
+          node -e 'const url = new URL(process.env.APP_URL); if (url.protocol !== "https:" || url.href !== url.origin + "/") throw Error("CLOUDFLARE_APP_URL must be an HTTPS origin")'
+          pnpm worker:build
+      - name: Deploy Worker
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PROVIDER_SECRETS_JSON: ${{ secrets.CLOUDFLARE_PROVIDER_SECRETS_JSON }}
+        run: |
+          set -euo pipefail
+          : "${CLOUDFLARE_ACCOUNT_ID:?Set CLOUDFLARE_ACCOUNT_ID}"
+          : "${CLOUDFLARE_API_TOKEN:?Set CLOUDFLARE_API_TOKEN}"
+          deploy_args=(--var "APP_URL:${APP_URL}")
+          if [ -n "$PROVIDER_SECRETS_JSON" ]; then
+            umask 077
+            secrets_file=$(mktemp "$RUNNER_TEMP/macro-provider-secrets.XXXXXX.json")
+            trap 'rm -f "$secrets_file"' EXIT
+            printf '%s' "$PROVIDER_SECRETS_JSON" > "$secrets_file"
+            deploy_args+=(--secrets-file "$secrets_file")
+          fi
+          pnpm worker:deploy "${deploy_args[@]}"
