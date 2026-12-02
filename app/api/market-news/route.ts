@@ -44,7 +44,7 @@ function createGeminiNewsGenerator(
     const job = (async () => {
       if (!gate) {
         throw new MarketNewsError(
-          "Daily Gemini market-news quota is unavailable because Redis is not configured.",
+          "The daily Gemini market-news quota ledger is unavailable.",
           "configuration-required",
         );
       }

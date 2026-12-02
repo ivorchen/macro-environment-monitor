@@ -201,7 +201,7 @@ export function AiMarketInsightPanel() {
                     ? t("ai.generatedLive")
                     : payload.cache.status === "previous-day"
                       ? t("ai.previous")
-                      : t("ai.redis")}
+                      : t("ai.cache", { backend: payload.cache.backend === "kv" ? "Cloudflare KV" : "Redis" })}
                   {payload.cache.expiresAt
                     ? ` · ${t("ai.nextRefresh", { value: formatGeneratedAt(payload.cache.expiresAt, intlLocale) })}`
                     : ""}

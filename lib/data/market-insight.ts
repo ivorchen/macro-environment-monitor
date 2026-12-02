@@ -1,4 +1,4 @@
-import type { DailyInsightStore } from "./cache";
+import type { CacheBackend, DailyInsightStore } from "./cache";
 
 export type MarketInsightContent = {
   brief: string;
@@ -21,7 +21,7 @@ export type DailyMarketInsight = MarketInsightContent & {
 export type DailyMarketInsightResponse = {
   insight: DailyMarketInsight;
   cache: {
-    backend: "redis" | "none";
+    backend: CacheBackend | "none";
     status: "hit" | "previous-day" | "generated";
     expiresAt?: string;
   };
@@ -245,7 +245,7 @@ export async function loadDailyMarketInsight(options: {
   }
 
   throw new MarketInsightError(
-    "No market insight has been published yet. Configure GEMINI_API_KEY in .env.local or run pnpm insight:publish.",
+    "No market insight is available. Configure GEMINI_API_KEY for this deployment.",
     "report-unavailable",
   );
 }

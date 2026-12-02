@@ -1,6 +1,6 @@
 import type { SourceAdapter } from "./types";
 
-export type CacheBackend = "redis";
+export type CacheBackend = "redis" | "kv";
 export type CacheProvider = SourceAdapter;
 export type CacheResultStatus = "bypass" | "hit" | "miss";
 
@@ -15,6 +15,7 @@ export type RequestGate = () => Promise<RequestBudgetResult>;
 export type IndicatorDataCache = {
   backend: CacheBackend;
   get<T>(key: string): Promise<T | null>;
+  getMany?<T>(keys: readonly string[]): Promise<Map<string, T | null>>;
   set<T>(key: string, value: T, ttlSeconds: number): Promise<void>;
 };
 

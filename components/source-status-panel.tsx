@@ -195,9 +195,13 @@ export function SourceStatusPanel() {
         {t("source.footer")}
         {payload && (
           <span className="ml-1">
-            {payload.cache.backend === "redis"
-              ? t("source.redis", { hits: payload.cache.hits.length, misses: payload.cache.misses.length })
-              : t("source.noRedis")}
+            {payload.cache.backend === "none"
+              ? t("source.noCache")
+              : t("source.cache", {
+                  backend: payload.cache.backend === "kv" ? "Cloudflare KV" : "Redis",
+                  hits: payload.cache.hits.length,
+                  misses: payload.cache.misses.length,
+                })}
           </span>
         )}
       </p>

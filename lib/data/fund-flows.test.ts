@@ -103,8 +103,59 @@ describe("ICI weekly releases", () => {
     expect(readKeys).not.toContain("fund-flows:ici:week:2026-11-18:v1");
   });
 
+  it("loads KV history in one batch and skips identical writes", async () => {
+    const store = new Map<string, unknown>([
+      ["fund-flows:ici:week:2026-11-11:v2:domestic", 90],
+      ["fund-flows:ici:week:2026-11-18:v2:domestic", 100],
+      ["fund-flows:ici:week:2026-11-18:v1", { mutualDomestic: 40 }],
+    ]);
+    const batches: string[][] = [];
+    const cache: IndicatorDataCache = {
+      backend: "kv",
+      get: async () => null,
+      getMany: async <T>(keys: readonly string[]) => {
+        batches.push([...keys]);
+        return new Map(keys.map(key => [key, (store.get(key) as T | undefined) ?? null]));
+      },
+      set: async (key, value) => {
+        expect(key).not.toBe("fund-flows:ici:week:2026-11-18:v2:domestic");
+        store.set(key, value);
+      },
+    };
+    const result = await loadFundFlows({
+      cache,
+      now: new Date("2026-11-19"),
+      fetcher: async url => String(url).endsWith("/flows")
+        ? new Response("Unavailable", { status: 503 })
+        : new Response(table(["11/18/2026"], ["100"])),
+    });
+    expect(batches).toHaveLength(1);
+    expect(result.weeks).toMatchObject([{ domestic: 90 }, { domestic: 100, mutualDomestic: 40 }]);
+  });
+
   it("returns unavailable when the combined release cannot be read", async () => {
     const result = await loadFundFlows({ fetcher: async () => new Response("Unavailable", { status: 403 }) });
     expect(result).toMatchObject({ status: "unavailable", weeks: [] });
+  });
+
+  it("serves the cached release as stale during a provider outage", async () => {
+    const state = new Map<string, unknown>();
+    const cache: IndicatorDataCache = {
+      backend: "kv",
+      get: async <T>(key: string) => (state.get(key) as T | undefined) ?? null,
+      set: async (key, value) => { state.set(key, value); },
+    };
+    const available = await loadFundFlows({
+      cache,
+      now: new Date("2026-11-19"),
+      fetcher: async () => new Response(table(["11/18/2026"], ["100"])),
+    });
+    state.delete("fund-flows:ici:v1");
+    const stale = await loadFundFlows({
+      cache,
+      now: new Date("2026-11-20"),
+      fetcher: async () => new Response("Forbidden", { status: 403 }),
+    });
+    expect(stale).toEqual({ ...available, status: "stale" });
   });
 });

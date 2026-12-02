@@ -121,25 +121,36 @@ async function fetchCurrent(fetcher: typeof fetch): Promise<{ combined: ParsedWe
 
 const FLOW_FIELDS = ["domestic", "world", "bonds", "mutualDomestic", "etfDomestic"] as const;
 
-async function archiveWeek(cache: IndicatorDataCache, date: string, observed?: FundFlowWeek) {
-  const oldKey = `fund-flows:ici:week:${date}:v1`;
+const legacyWeekKey = (date: string) => `fund-flows:ici:week:${date}:v1`;
+const archivedFieldKey = (date: string, field: typeof FLOW_FIELDS[number]) =>
+  `fund-flows:ici:week:${date}:v2:${field}`;
+
+async function archiveWeek(
+  cache: IndicatorDataCache,
+  date: string,
+  observed?: FundFlowWeek,
+  archived?: Map<string, unknown>,
+) {
+  const read = async <T>(key: string) => archived
+    ? (archived.get(key) as T | undefined) ?? null
+    : cache.get<T>(key);
   let legacyPromise: Promise<FundFlowWeek | null> | null = null;
   const loadLegacy = () => {
-    legacyPromise ??= cache.get<FundFlowWeek>(oldKey);
+    legacyPromise ??= read<FundFlowWeek>(legacyWeekKey(date));
     return legacyPromise;
   };
   const result: FundFlowWeek = {
     weekEnding: date, domestic: null, world: null, bonds: null, mutualDomestic: null, etfDomestic: null,
   };
   await Promise.all(FLOW_FIELDS.map(async (field) => {
-    const key = `fund-flows:ici:week:${date}:v2:${field}`;
+    const key = archivedFieldKey(date, field);
     const value = observed?.[field];
     if (value != null) {
       result[field] = value;
-      await cache.set(key, value, 120 * 86_400);
+      if (!archived || archived.get(key) !== value) await cache.set(key, value, 120 * 86_400);
     } else {
-      const archived = await cache.get<number>(key);
-      result[field] = archived ?? (await loadLegacy())?.[field] ?? null;
+      const stored = await read<number>(key);
+      result[field] = stored ?? (await loadLegacy())?.[field] ?? null;
     }
   }));
   return result;
@@ -157,16 +168,25 @@ async function loadFundFlowsUncached(now: Date, fetcher: typeof fetch, cache?: I
       bonds: row.bonds,
       mutualDomestic: mutualByDate.get(row.weekEnding)?.domestic ?? null,
       etfDomestic: etfByDate.get(row.weekEnding)?.domestic ?? null,
-    }));
+    })).slice(-MAX_WEEKS);
     const latestWeek = weeks.at(-1);
     if (!latestWeek) return { status: "unavailable", generatedAt: now.toISOString(), weeks: [] };
     if (cache) {
-      weeks = await Promise.all(weeks.map(week => archiveWeek(cache, week.weekEnding, week)));
       const end = Date.parse(latestWeek.weekEnding);
       const earlierDates = Array.from({ length: MAX_WEEKS - 1 }, (_, i) =>
         new Date(end - (i + 1) * 7 * 86_400_000).toISOString().slice(0, 10),
       ).filter(date => date < weeks[0].weekEnding);
-      const history = await Promise.all(earlierDates.map(date => archiveWeek(cache, date)));
+      const dates = [...earlierDates, ...weeks.map(week => week.weekEnding)];
+      const observed = new Map(weeks.map(week => [week.weekEnding, week]));
+      const keys = dates.flatMap(date => {
+        const fields = FLOW_FIELDS.map(field => archivedFieldKey(date, field));
+        return FLOW_FIELDS.some(field => observed.get(date)?.[field] == null)
+          ? [legacyWeekKey(date), ...fields]
+          : fields;
+      });
+      const archived = await cache.getMany?.(keys);
+      const history = await Promise.all(earlierDates.map(date => archiveWeek(cache, date, undefined, archived)));
+      weeks = await Promise.all(weeks.map(week => archiveWeek(cache, week.weekEnding, week, archived)));
       weeks = [...history.filter(week => FLOW_FIELDS.some(field => week[field] !== null)), ...weeks]
         .sort((a, b) => a.weekEnding.localeCompare(b.weekEnding));
     }
@@ -189,10 +209,11 @@ export async function loadFundFlows(options: {
     cache: options.cache,
     cacheKey: "fund-flows:ici:v1",
     ttlSeconds: 6 * 60 * 60,
+    lastKnownTtlSeconds: STALE_AFTER_DAYS * 86_400,
     loader: () => loadFundFlowsUncached(now, options.fetcher ?? fetch, options.cache),
     shouldCache: hasCompleteLatestWeek,
   });
-  return result.value;
+  return result.lastKnown ? { ...result.value, status: "stale" } : result.value;
 }
 
 export function hasCompleteLatestWeek(response: FundFlowsResponse) {

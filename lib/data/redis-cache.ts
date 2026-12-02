@@ -1,8 +1,12 @@
 import "server-only";
 
-import { createClient } from "redis";
-
 import type { DailyInsightStore, IndicatorDataCache, RequestGate } from "./cache";
+import {
+  createWorkerDailyInsightStore,
+  createWorkerDailyRequestGate,
+  createWorkerIndicatorCache,
+  getWorkerStorage,
+} from "./platform-storage";
 
 type IndicatorRedisClient = {
   isOpen: boolean;
@@ -27,12 +31,18 @@ const globalForRedis = globalThis as typeof globalThis & {
   macroMonitorRedisConnection?: RedisConnectionHandle;
 };
 
-function redisClient(redisUrl: string) {
+async function redisClient(redisUrl: string) {
   const current = globalForRedis.macroMonitorRedisConnection;
   if (current && current.url === redisUrl && current.client.isOpen) {
     return current.promise;
   }
 
+  // Import the TCP client only for Docker and Node requests.
+  const { createClient } = await import("redis");
+  const connectedWhileLoading = globalForRedis.macroMonitorRedisConnection;
+  if (connectedWhileLoading?.url === redisUrl && connectedWhileLoading.client.isOpen) {
+    return connectedWhileLoading.promise;
+  }
   const rawClient = createClient({
     url: redisUrl,
     socket: {
@@ -75,6 +85,7 @@ export function createRedisIndicatorCache(
   redisUrl = process.env.REDIS_URL,
   keyPrefix = process.env.REDIS_KEY_PREFIX ?? "macro-monitor",
 ): IndicatorDataCache | undefined {
+  if (getWorkerStorage()) return createWorkerIndicatorCache();
   if (!redisUrl) return undefined;
 
   return {
@@ -103,6 +114,7 @@ export function createRedisDailyInsightStore(
   redisUrl = process.env.REDIS_URL,
   keyPrefix = process.env.REDIS_KEY_PREFIX ?? "macro-monitor",
 ): DailyInsightStore | undefined {
+  if (getWorkerStorage()) return createWorkerDailyInsightStore();
   if (!redisUrl) return undefined;
 
   const key = (value: string) => `${keyPrefix}:${value}`;
@@ -134,6 +146,7 @@ export function createRedisDailyRequestGate(
   redisUrl = process.env.REDIS_URL,
   keyPrefix = process.env.REDIS_KEY_PREFIX ?? "macro-monitor",
 ): RequestGate | undefined {
+  if (getWorkerStorage()) return createWorkerDailyRequestGate(namespace, limit);
   if (!redisUrl) return undefined;
 
   return async () => {

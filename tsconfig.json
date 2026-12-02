@@ -38,6 +38,7 @@
     ".next/types/**/*.ts",
     "**/*.ts",
     "**/*.tsx",
+    "vite.cloudflare.config.mts",
     ".next/dev/types/**/*.ts"
   ],
   "exclude": [
