@@ -29,6 +29,13 @@ ENV NEXT_STANDALONE=1
 
 RUN pnpm build
 
+FROM node:22-alpine AS refresh-worker
+
+WORKDIR /app
+COPY scripts/refresh-macro-data.mjs ./
+USER node
+CMD ["node", "refresh-macro-data.mjs"]
+
 FROM node:22-alpine AS runner
 
 WORKDIR /app

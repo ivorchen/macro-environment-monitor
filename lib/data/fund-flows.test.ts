@@ -9,10 +9,13 @@ function table(dates: string[], domestic: string[], world = domestic, bond = dom
 }
 
 describe("ICI weekly releases", () => {
-  it("sums four consecutive weeks and preserves gaps or missing components", () => {
+  it("sums four consecutive weeks including holiday-shifted endings and rejects skipped weeks", () => {
     const weeks = ["2026-10-28", "2026-11-04", "2026-11-11", "2026-11-18"].map((weekEnding, index) => ({ weekEnding, domestic: index + 1, world: null, bonds: null, etfDomestic: index + 10, mutualDomestic: index + 20 }));
     expect(trailingFourWeekSums(weeks)).toEqual({ domestic: 10, etfDomestic: 46, mutualDomestic: 86 });
-    expect(trailingFourWeekSums(weeks.map((week, index) => index === 2 ? { ...week, weekEnding: "2026-11-12" } : week))).toBeNull();
+    const holidayShifted = ["2026-11-04", "2026-11-11", "2026-11-18", "2026-11-24"].map((weekEnding, index) => ({ weekEnding, domestic: index + 1, world: null, bonds: null, etfDomestic: index + 10, mutualDomestic: index + 20 }));
+    expect(trailingFourWeekSums(holidayShifted)).toEqual({ domestic: 10, etfDomestic: 46, mutualDomestic: 86 });
+    const skippedWeek = ["2026-10-28", "2026-11-04", "2026-11-18", "2026-11-25"].map((weekEnding, index) => ({ weekEnding, domestic: index + 1, world: null, bonds: null, etfDomestic: index + 10, mutualDomestic: index + 20 }));
+    expect(trailingFourWeekSums(skippedWeek)).toBeNull();
     expect(trailingFourWeekSums(weeks.map((week, index) => index === 2 ? { ...week, etfDomestic: null } : week))).toEqual({ domestic: 10, etfDomestic: null, mutualDomestic: 86 });
   });
 

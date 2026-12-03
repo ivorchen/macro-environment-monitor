@@ -75,11 +75,23 @@ Both the Overview **AI Market Insight** and **Market News** cards run directly i
 
 ## Docker
 
-To build and start the full stack (`redis` + `app` on port `3000`):
+To build and start the full stack (`redis`, `app` on port `3000`, and the background `refresh-worker`):
 
 ```bash
 docker compose --env-file .env.local up --build -d --wait
 ```
+
+The worker polls the featured macro indicators and current-year NFCI on startup
+and every 15 minutes, even with no dashboard open. It uses the same routes and
+provider caches as the app; polling does not force an upstream call on a cache
+hit. After app or worker downtime the next startup poll fetches the latest
+observations when the provider cache has expired. The Indicators panel also
+refreshes on a visible tab without a manual click.
+
+Use `docker compose logs -f refresh-worker` for structured
+`macro_refresh_alert` and `macro_refresh_recovered` events. These are local
+operator logs, not email or chat notifications. See the
+[refresh and alert policy](docs/data-sources.md#background-refresh-and-alerts).
 
 To run only Redis (for local `pnpm dev` development):
 
