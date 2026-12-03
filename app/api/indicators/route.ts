@@ -15,13 +15,11 @@ export async function GET() {
     censusApiKey: process.env.CENSUS_API_KEY,
     cache,
   });
-  const hasConfigurationError = payload.readings.some(
-    (reading) => reading.errorCode === "configuration-required",
-  );
+  const hasDegradedReadings = payload.readings.some((reading) => reading.freshness !== "fresh");
 
   return NextResponse.json(payload, {
     headers: {
-      "Cache-Control": hasConfigurationError
+      "Cache-Control": hasDegradedReadings
         ? "private, no-store"
         : "public, s-maxage=900, stale-while-revalidate=1800",
       "X-Data-Cache": `${payload.cache.backend}; hits=${payload.cache.hits.join(",") || "none"}; misses=${payload.cache.misses.join(",") || "none"}`,

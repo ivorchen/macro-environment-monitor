@@ -29,6 +29,19 @@ services:
     init: true
     restart: unless-stopped
 
+  refresh-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: refresh-worker
+    environment:
+      MACRO_REFRESH_APP_URL: http://app:3000
+    depends_on:
+      app:
+        condition: service_healthy
+    init: true
+    restart: unless-stopped
+
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]

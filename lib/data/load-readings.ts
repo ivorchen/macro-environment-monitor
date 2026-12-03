@@ -12,8 +12,11 @@ import {
   type CacheResultStatus,
   type IndicatorDataCache,
 } from "./cache";
+import { readingFreshnessAt } from "./freshness";
 import { FEATURED_SOURCE_DEFINITIONS } from "./source-registry";
 import type { AdapterOptions, IndicatorApiResponse, IndicatorReading } from "./types";
+
+const featuredSources = new Map(FEATURED_SOURCE_DEFINITIONS.map((source) => [source.id, source]));
 
 // Keep the outage snapshot bounded: it is only a short-lived continuity aid, not a
 // second provider cache. A successful upstream reading refreshes this key; fallback
@@ -195,9 +198,17 @@ export async function loadIndicatorReadings(
     options.cache, cachedIds,
   );
 
+  // Cache hits retain the original fetch timestamp, but not its old freshness verdict.
+  const currentReadings = readings.map((reading) => {
+    const source = featuredSources.get(reading.id);
+    if (!source || !cachedIds.has(reading.id) || reading.lastKnown ||
+        !reading.observationDate || reading.freshness !== "fresh") return reading;
+    return { ...reading, freshness: readingFreshnessAt(source, reading.observationDate, now) };
+  });
+
   return {
     generatedAt: now.toISOString(),
-    readings,
+    readings: currentReadings,
     cache: {
       backend: options.cache?.backend ?? "none",
       hits: providerStatuses.filter(({ status }) => status === "hit").map(({ provider }) => provider),
@@ -205,9 +216,9 @@ export async function loadIndicatorReadings(
       bypassed: providerStatuses.filter(({ status }) => status === "bypass").map(({ provider }) => provider),
     },
     summary: {
-      fresh: readings.filter((reading) => reading.freshness === "fresh").length,
-      stale: readings.filter((reading) => reading.freshness === "stale").length,
-      unavailable: readings.filter((reading) => reading.freshness === "unavailable").length,
+      fresh: currentReadings.filter((reading) => reading.freshness === "fresh").length,
+      stale: currentReadings.filter((reading) => reading.freshness === "stale").length,
+      unavailable: currentReadings.filter((reading) => reading.freshness === "unavailable").length,
     },
   };
 }
