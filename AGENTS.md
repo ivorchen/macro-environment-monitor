@@ -52,9 +52,16 @@ At runtime the service depends only on **Redis** (`REDIS_URL`) and configured **
 - Localize dashboard controls, statuses, and dates across all three locales. Preserve provider names, ticker symbols, raw source payloads, user notes, and verbatim report text.
 - Keep credentials in gitignored `.env.local` and generated reports under their ignored output paths. Keep `data/` bundled in the Docker runner stage (`Dockerfile`).
 
-## Production Docker builds
+## Production Rollout Policy (Mandatory)
 
-Build production Docker images from a clean checkout of GitHub's `main` branch. Push release changes to `main` before building the image for deployment.
+All agents **MUST** follow [docs/release-process.md](docs/release-process.md) for every production release:
+
+- **Merge all changes into `main` only.** Never deploy production from a feature branch or an unmerged commit.
+- **Trigger Cloudflare production deployments only via semantic version tags on `main`** (`vMAJOR.MINOR.PATCH`, e.g. `v0.1.0`):
+  1. Merge and push the validated changes to `main`.
+  2. Create an annotated semver tag pointing to `origin/main` (`git tag -a vX.Y.Z origin/main -m "Release vX.Y.Z"`) and push the tag (`git push origin vX.Y.Z`).
+  3. Let `.github/workflows/cloudflare.yml` validate and deploy the production Worker. Never run manual `wrangler deploy` against production.
+- **Production Docker builds:** Build production Docker images from a clean checkout of GitHub's `main` branch after pushing release changes to `main`.
 
 ## Quick checks
 

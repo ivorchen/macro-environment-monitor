@@ -36,13 +36,16 @@ for the scheduler and log details.
 
 ### GitHub Actions rollout
 
-[Cloudflare Workers CI](.github/workflows/cloudflare.yml) validates pushes to `codex/cloudflare-rollout` and pull requests targeting it. It runs tests, lint, type checking, a Worker build, and Wrangler’s deployment dry run without Cloudflare credentials.
+[Cloudflare Workers CI](.github/workflows/cloudflare.yml) validates pull requests targeting `main`, pushes to `main`, and semantic version tag pushes (`vX.Y.Z`). It runs tests, lint, type checking, a Worker build, and Wrangler’s deployment dry run without Cloudflare credentials.
 
-To enable deployment on successful pushes to the rollout branch:
+Production deployments are triggered **only** when a semantic version tag (e.g. `v0.1.0`) pointing to a commit on `main` is pushed. See the [Production Release & Rollout Policy](docs/release-process.md) for the required steps.
+
+To enable tag-triggered production deployments:
 
 1. In the `cloudflare-production` GitHub environment, set `CLOUDFLARE_APP_URL` to the final HTTPS origin. Add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as secrets. Scope the token to the Cloudflare account that owns the Worker.
 2. For the first production release, supply provider settings as Worker secrets in Cloudflare or as the optional GitHub environment secret `CLOUDFLARE_PROVIDER_SECRETS_JSON`. Its value is a JSON object containing the same provider credentials accepted by the manual deployment command.
 3. Set the repository Actions variable `CLOUDFLARE_DEPLOY_ENABLED` to `true`.
+4. Merge changes into `main`, then create and push a semver tag on `main` (e.g., `git tag -a v0.1.0 origin/main -m "Release v0.1.0" && git push origin v0.1.0`).
 
 ## Project documentation
 
