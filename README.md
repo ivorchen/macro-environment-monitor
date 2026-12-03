@@ -28,6 +28,12 @@ Add the domain in **Cloudflare → Workers & Pages → macro-environment-monitor
 
 The KV namespace starts empty on first deployment. Historical baselines are bundled, while live caches, recent ICI history, and quota counters accumulate in the new deployment. The Redis-backed Docker launch and offline report publisher commands remain available for operators using Redis.
 
+The Worker uses a 15-minute UTC Cron Trigger to warm the same indicators and
+NFCI caches as the Docker background worker. It needs KV and the usual provider
+keys, not Redis or a separate process. Read the
+[refresh and alert policy](docs/data-sources.md#background-refresh-and-alerts)
+for the scheduler and log details.
+
 ### GitHub Actions rollout
 
 [Cloudflare Workers CI](.github/workflows/cloudflare.yml) validates pushes to `codex/cloudflare-rollout` and pull requests targeting it. It runs tests, lint, type checking, a Worker build, and Wrangler’s deployment dry run without Cloudflare credentials.
@@ -101,11 +107,23 @@ Both the Overview **AI Market Insight** and **Market News** cards run directly i
 
 ## Docker
 
-To build and start the full stack (`redis` + `app` on port `3000`):
+To build and start the full stack (`redis`, `app` on port `3000`, and the background `refresh-worker`):
 
 ```bash
 docker compose --env-file .env.local up --build -d --wait
 ```
+
+The worker polls the featured macro indicators and current-year NFCI on startup
+and every 15 minutes, even with no dashboard open. It uses the same routes and
+provider caches as the app; polling does not force an upstream call on a cache
+hit. After app or worker downtime the next startup poll fetches the latest
+observations when the provider cache has expired. The Indicators panel also
+refreshes on a visible tab without a manual click.
+
+Use `docker compose logs -f refresh-worker` for structured
+`macro_refresh_alert` and `macro_refresh_recovered` events. These are local
+operator logs, not email or chat notifications. See the
+[refresh and alert policy](docs/data-sources.md#background-refresh-and-alerts).
 
 To run only Redis (for local `pnpm dev` development):
 

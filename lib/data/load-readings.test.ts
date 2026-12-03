@@ -62,6 +62,35 @@ describe("indicator provider configuration", () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
+  it("updates cached daily freshness without aging out an unreleased monthly period", async () => {
+    const daily = "rates-10y";
+    const monthly = "inflation-core-pce";
+    const fetcher = vi.fn() as unknown as typeof fetch;
+    const response = await loadIndicatorReadings({
+      fredApiKey: "fred-key",
+      beaApiKey: "bea-key",
+      cache: createCache({
+        "readings:v2:fred": [{ ...cachedReading(daily, "FRED"), observationDate: "2026-08-11" }],
+        "readings:v2:bea": [{ ...cachedReading(monthly, "BEA"), observationDate: "2026-06-01" }],
+        "readings:v2:bls": [],
+        "readings:v2:treasury": [],
+        "readings:v3:nasdaq": [],
+        "readings:v1:polymarket": [],
+      }),
+      fetcher,
+      now,
+    });
+
+    expect(response.readings.find(({ id }) => id === daily)).toMatchObject({
+      freshness: "stale",
+      observationDate: "2026-08-11",
+      fetchedAt: now.toISOString(),
+    });
+    expect(response.readings.find(({ id }) => id === monthly)?.freshness).toBe("fresh");
+    expect(response.summary).toEqual({ fresh: 1, stale: 1, unavailable: 0 });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it("includes configured optional providers", async () => {
     const fetcher = vi.fn() as unknown as typeof fetch;
     const response = await loadIndicatorReadings({

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -17,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { IndicatorApiResponse, IndicatorReading } from "@/lib/data/types";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
+import { useAutoRefresh } from "@/lib/use-auto-refresh";
 
 function freshnessClasses(reading: IndicatorReading) {
   if (reading.freshness === "fresh") return "border-[#a9c6b8] bg-[#e4efe8] text-[#155b43]";
@@ -53,38 +54,45 @@ export function SourceStatusPanel() {
   const [payload, setPayload] = useState<IndicatorApiResponse | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
 
-  async function requestPayload(signal?: AbortSignal) {
-    const response = await fetch("/api/indicators", {
-      cache: "no-store",
-      signal,
-    });
-    if (!response.ok) throw new Error(`Indicator API returned ${response.status}`);
-    return (await response.json()) as IndicatorApiResponse;
-  }
-
-  async function refresh() {
-    setStatus("loading");
+  const pending = useRef<AbortController | null>(null);
+  const refresh = useCallback(async () => {
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
     try {
-      setPayload(await requestPayload());
-      setStatus("ready");
+      const response = await fetch("/api/indicators", {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error(`Indicator API returned ${response.status}`);
+      const data = await response.json() as IndicatorApiResponse;
+      if (!controller.signal.aborted) {
+        setPayload(data);
+        setStatus("ready");
+      }
     } catch {
-      setStatus("error");
+      if (!controller.signal.aborted) setStatus("error");
+    } finally {
+      if (pending.current === controller) pending.current = null;
     }
-  }
+  }, []);
 
   useEffect(() => {
-    const controller = new AbortController();
-    requestPayload(controller.signal)
-      .then((response) => {
-        setPayload(response);
-        setStatus("ready");
-      })
-      .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === "AbortError") return;
-        setStatus("error");
-      });
-    return () => controller.abort();
-  }, []);
+    const start = window.setTimeout(() => void refresh(), 0);
+    return () => {
+      window.clearTimeout(start);
+      pending.current?.abort();
+      pending.current = null;
+    };
+  }, [refresh]);
+
+  useAutoRefresh(() => void refresh());
+
+  function handleManualRefresh() {
+    if (pending.current) return;
+    setStatus("loading");
+    void refresh();
+  }
 
   return (
     <section className="mb-8" aria-labelledby="authoritative-snapshot-title">
@@ -106,7 +114,7 @@ export function SourceStatusPanel() {
             variant="outline"
             size="sm"
             className="rounded-full border-border bg-card text-xs text-foreground hover:bg-accent hover:text-accent-foreground"
-            onClick={() => void refresh()}
+            onClick={handleManualRefresh}
             disabled={status === "loading"}
           >
             <RefreshCw className={cn("size-3.5", status === "loading" && "animate-spin")} />
@@ -125,7 +133,7 @@ export function SourceStatusPanel() {
                 <p className="mt-1 text-xs opacity-75">{t("source.errorHelp")}</p>
               </div>
             </div>
-            <Button variant="outline" size="sm" onClick={() => void refresh()}>{t("common.tryAgain")}</Button>
+            <Button variant="outline" size="sm" onClick={handleManualRefresh}>{t("common.tryAgain")}</Button>
           </CardContent>
         </Card>
       )}

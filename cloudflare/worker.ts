@@ -1,13 +1,24 @@
 import handler from "vinext/server/app-router-entry";
 
-import { runWithWorkerStorage, type WorkerStorageEnv } from "../lib/data/platform-storage";
+import { createKvIndicatorCache, runWithWorkerStorage, type WorkerStorageEnv } from "../lib/data/platform-storage";
 import { TIME_MACHINE_ARCHIVE_ASSET } from "../lib/time-machine/worker-assets";
+
+import { refreshMacroData, type ProviderKeys } from "./macro-refresh";
 
 export { RequestGate } from "./request-gate";
 
-type WorkerEnv = WorkerStorageEnv & NonNullable<Parameters<typeof handler.fetch>[1]>;
+type WorkerEnv = WorkerStorageEnv & ProviderKeys & NonNullable<Parameters<typeof handler.fetch>[1]>;
 
 const worker = {
+  async scheduled(controller: { scheduledTime: number }, env: WorkerEnv) {
+    if (!env.CACHE_KV) throw new Error("Macro refresh requires the CACHE_KV binding");
+    await refreshMacroData({
+      cache: createKvIndicatorCache(env.CACHE_KV),
+      keys: env,
+      scheduledAt: controller.scheduledTime,
+    });
+  },
+
   async fetch(request: Request, env: WorkerEnv, ctx: Parameters<typeof handler.fetch>[2]) {
     const url = new URL(request.url);
     if (env.ASSETS && url.pathname === "/api/time-machine/history" && ["GET", "HEAD"].includes(request.method)) {

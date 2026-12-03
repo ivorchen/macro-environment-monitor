@@ -37,6 +37,18 @@ export function freshnessForDate(
   return ageDays > staleAfterDays ? "stale" : "fresh";
 }
 
+export function readingFreshnessAt(
+  source: IndicatorSourceDefinition,
+  observationDate: string,
+  now: Date,
+): ReadingFreshness {
+  return freshnessForDate(
+    periodEndForFreshness(observationDate, source.frequency),
+    source.staleAfterDays,
+    now,
+  );
+}
+
 export function formatReadingValue(value: number, format: IndicatorSourceDefinition["format"]) {
   switch (format) {
     case "percent":
@@ -78,11 +90,7 @@ export function createReading(
     transformation: source.transformation,
     observationDate,
     fetchedAt: now.toISOString(),
-    freshness: freshnessForDate(
-      periodEndForFreshness(observationDate, source.frequency),
-      source.staleAfterDays,
-      now,
-    ),
+    freshness: readingFreshnessAt(source, observationDate, now),
     sourceUrl: source.sourceUrl,
     seriesId: source.seriesId,
   };
