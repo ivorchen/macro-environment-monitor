@@ -16,6 +16,92 @@ const CATEGORY_ORDER = new Map<string, number>([
   ["Global", 5],
 ]);
 
+const RSS_NEWS_FEEDS = [
+  { source: "CNBC", url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258" },
+  { source: "CNBC", url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=19854910" },
+  { source: "TechCrunch", url: "https://techcrunch.com/category/artificial-intelligence/feed/" },
+  { source: "MarketWatch", url: "https://feeds.content.dowjones.io/public/rss/mw_topstories" },
+  { source: "Federal Reserve", url: "https://www.federalreserve.gov/feeds/press_all.xml" },
+] as const;
+
+type RssCandidate = {
+  source: string;
+  title: string;
+  description: string;
+  url: string;
+  publishedAt: string;
+};
+
+function decodeXmlEntities(text: string): string {
+  return text
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, code: string) => String.fromCharCode(Number(code)))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function extractXmlTag(block: string, tag: string): string {
+  const match = block.match(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, "i"));
+  return match ? decodeXmlEntities(match[1]) : "";
+}
+
+function parseRssItems(xml: string, defaultSource: string, now: Date): RssCandidate[] {
+  const cutoffMs = now.getTime() - 7 * 24 * 60 * 60 * 1000;
+  const items: RssCandidate[] = [];
+  const matches = xml.matchAll(/<item[\s>]([\s\S]*?)<\/item>/gi);
+  for (const match of matches) {
+    const block = match[1];
+    const title = extractXmlTag(block, "title");
+    const link = extractXmlTag(block, "link");
+    const pubRaw = extractXmlTag(block, "pubDate");
+    const description = extractXmlTag(block, "description").slice(0, 260);
+    if (!title || !isValidHttpsUrl(link) || !pubRaw) continue;
+    const parsedTime = Date.parse(pubRaw);
+    if (Number.isNaN(parsedTime) || parsedTime > now.getTime() || parsedTime < cutoffMs) continue;
+    items.push({
+      source: defaultSource,
+      title,
+      description,
+      url: link.trim(),
+      publishedAt: new Date(parsedTime).toISOString(),
+    });
+  }
+  return items;
+}
+
+async function fetchRssCandidates(fetchFn: typeof fetch, now: Date): Promise<RssCandidate[]> {
+  const settled = await Promise.allSettled(
+    RSS_NEWS_FEEDS.map(async (feed) => {
+      const response = await fetchFn(feed.url, {
+        headers: { "User-Agent": "MacroEnvironmentMonitor/1.0" },
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (!response.ok) return [] as RssCandidate[];
+      return parseRssItems(await response.text(), feed.source, now).slice(0, 6);
+    }),
+  );
+
+  const seenUrls = new Set<string>();
+  const candidates: RssCandidate[] = [];
+  for (const result of settled) {
+    if (result.status !== "fulfilled") continue;
+    for (const item of result.value) {
+      if (seenUrls.has(item.url)) continue;
+      seenUrls.add(item.url);
+      candidates.push(item);
+    }
+  }
+
+  candidates.sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
+  return candidates.slice(0, 24);
+}
+
 type RawNewsCandidate = {
   id?: unknown;
   headline?: unknown;
@@ -190,6 +276,9 @@ export async function generateMarketNewsWithGemini(options: {
     );
   }
 
+  let usedRssFallback = false;
+  let rssByUrl: Map<string, RssCandidate> | null = null;
+
   if (!response.ok) {
     let reason = `HTTP ${response.status}`;
     try {
@@ -200,10 +289,83 @@ export async function generateMarketNewsWithGemini(options: {
     } catch {
       // Ignore unparseable error payloads.
     }
-    throw new MarketNewsError(
-      `Gemini market-news request failed (${reason}).`,
-      "generation-failed",
-    );
+
+    const isSearchQuotaError =
+      response.status === 429 || /quota|rate.?limit/i.test(reason);
+    if (!isSearchQuotaError) {
+      throw new MarketNewsError(
+        `Gemini market-news request failed (${reason}).`,
+        "generation-failed",
+      );
+    }
+
+    const candidates = await fetchRssCandidates(fetchFn, now);
+    if (candidates.length < 2) {
+      throw new MarketNewsError(
+        `Gemini market-news request failed (${reason}).`,
+        "generation-failed",
+      );
+    }
+
+    usedRssFallback = true;
+    rssByUrl = new Map(candidates.map((item) => [item.url, item]));
+    const rssPrompt = [
+      "You are an institutional market news editor for Macro Environment Monitor.",
+      `Current UTC time: ${now.toISOString()} (New York date: ${nyDate}).`,
+      "Select the 8 most significant U.S. and global market news stories from ONLY the verified RSS candidates below.",
+      "",
+      "Priority topics: 1) AI & AI infrastructure, 2) Tech & Semiconductors, 3) U.S. Markets, Fed policy & Macro.",
+      "",
+      "Strict requirements:",
+      "- Use ONLY stories from the candidate list below. Copy each story's exact `url`, `source`, and `publishedAt` verbatim.",
+      "- Keep tone factual and concise; never offer trading advice or price targets.",
+      "- Sort items from newest (`publishedAt` descending) to oldest.",
+      '- Use exact category values from: `"AI"`, `"Tech"`, `"Semiconductors"`, `"US Markets"`, `"Macro"`, `"Global"`.',
+      "- Respond ONLY with valid JSON matching this exact structure:",
+      '{ "items": [ { "id": "kebab-case-slug", "headline": "6-14 word English headline", "summary": "1-2 crisp factual sentences.", "source": "Exact source", "publishedAt": "Exact ISO timestamp", "url": "Exact https URL", "category": "AI", "translations": { "zh-CN": { "headline": "...", "summary": "...", "category": "..." }, "zh-TW": { "headline": "...", "summary": "...", "category": "..." } } } ] }',
+      "",
+      "Verified RSS candidates:",
+      JSON.stringify(candidates),
+    ].join("\n");
+
+    try {
+      response = await fetchFn(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": options.apiKey,
+        },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: rssPrompt }] }],
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: "application/json",
+          },
+        }),
+        signal: AbortSignal.timeout(45_000),
+      });
+    } catch {
+      throw new MarketNewsError(
+        "Could not reach the Gemini API to curate RSS market news.",
+        "generation-failed",
+      );
+    }
+
+    if (!response.ok) {
+      let fallbackReason = `HTTP ${response.status}`;
+      try {
+        const errBody = (await response.json()) as { error?: { message?: string } };
+        if (errBody.error?.message) {
+          fallbackReason = errBody.error.message.slice(0, 180);
+        }
+      } catch {
+        // Ignore unparseable error payloads.
+      }
+      throw new MarketNewsError(
+        `Gemini market-news fallback failed (${fallbackReason}).`,
+        "generation-failed",
+      );
+    }
   }
 
   let body: {
@@ -251,8 +413,11 @@ export async function generateMarketNewsWithGemini(options: {
 
     if (!isValidHttpsUrl(raw.url)) continue;
     const resolvedUrl = raw.url.trim();
-    const publishedAt = normalizePublishedAt(raw.publishedAt, now);
+    const verifiedRss = rssByUrl?.get(resolvedUrl);
+    if (usedRssFallback && !verifiedRss) continue;
+    const publishedAt = verifiedRss?.publishedAt ?? normalizePublishedAt(raw.publishedAt, now);
     if (!publishedAt) continue;
+    const resolvedSource = verifiedRss?.source ?? source;
 
     const dedupeHeadline = headline.toLowerCase();
     if (seenUrls.has(resolvedUrl) || seenHeadlines.has(dedupeHeadline)) continue;
@@ -262,7 +427,7 @@ export async function generateMarketNewsWithGemini(options: {
     const category = normalizeCategory(raw.category);
     normalizedItems.push({
       id: nonEmptyText(raw.id) ?? slugId(headline, normalizedItems.length),
-      source,
+      source: resolvedSource,
       headline,
       summary,
       publishedAt,
@@ -273,7 +438,9 @@ export async function generateMarketNewsWithGemini(options: {
         "zh-TW": normalizeTranslation(raw.translations, "zh-TW", { headline, summary, category }),
       },
       originatingReports: [
-        { id: "gemini-search", name: `Gemini Search (${model})` },
+        usedRssFallback
+          ? { id: "gemini-rss", name: `Gemini RSS (${model})` }
+          : { id: "gemini-search", name: `Gemini Search (${model})` },
       ],
     });
   }
