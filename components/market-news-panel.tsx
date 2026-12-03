@@ -14,17 +14,37 @@ export function MarketNewsPanel() {
   const { intlLocale, locale, t } = useI18n();
   const [payload, setPayload] = useState<MarketNewsResponse | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [errorDetail, setErrorDetail] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
 
   const load = useCallback(async (background = false) => {
     try {
       const response = await fetch("/api/market-news", { cache: "no-store" });
-      if (!response.ok) throw new Error("unavailable");
+      if (!response.ok) {
+        let message: string | null = null;
+        try {
+          const body = (await response.json()) as { error?: unknown };
+          if (typeof body.error === "string" && body.error.trim()) {
+            message = body.error.trim();
+          }
+        } catch {
+          // Ignore non-JSON error payloads.
+        }
+        if (!background) {
+          setErrorDetail(message);
+          setStatus("error");
+        }
+        return;
+      }
       const nextPayload = (await response.json()) as MarketNewsResponse;
       setPayload(nextPayload);
+      setErrorDetail(null);
       setStatus("ready");
     } catch {
-      if (!background) setStatus("error");
+      if (!background) {
+        setErrorDetail(null);
+        setStatus("error");
+      }
     }
   }, []);
 
@@ -172,7 +192,7 @@ export function MarketNewsPanel() {
               <LoaderCircle className="size-4 animate-spin text-[var(--tm-accent)]" aria-hidden="true" />
             )}
             <span>
-              {status === "error" ? t("marketNews.unavailable") : t("marketNews.loading")}
+              {status === "error" ? (errorDetail ?? t("marketNews.unavailable")) : t("marketNews.loading")}
             </span>
           </CardContent>
         </Card>
