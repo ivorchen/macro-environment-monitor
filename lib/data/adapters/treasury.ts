@@ -32,10 +32,57 @@ const TREASURYDIRECT_AUCTIONED_ENDPOINT =
   "https://www.treasurydirect.gov/TA_WS/securities/auctioned?format=json&days=14";
 const TREASURYDIRECT_SOURCE_URL =
   "https://www.treasurydirect.gov/auctions/announcements-data-results/";
+const FRED_WTREGEN_ENDPOINT = "https://api.stlouisfed.org/fred/series/observations";
+const FRED_WTREGEN_SOURCE_URL = "https://fred.stlouisfed.org/series/WTREGEN";
+const TREASURY_HEADERS = {
+  Accept: "application/json",
+  "User-Agent": "Mozilla/5.0 (compatible; MacroEnvironmentMonitor/1.0)",
+};
+
+type FredObservationResponse = {
+  observations?: Array<{ date?: string; value?: string }>;
+};
+
+async function fetchFredTgaFallback(
+  source: IndicatorSourceDefinition,
+  fredApiKey: string,
+  now: Date,
+  fetcher: typeof fetch,
+): Promise<IndicatorReading | null> {
+  try {
+    const url = new URL(FRED_WTREGEN_ENDPOINT);
+    url.searchParams.set("series_id", "WTREGEN");
+    url.searchParams.set("api_key", fredApiKey);
+    url.searchParams.set("file_type", "json");
+    url.searchParams.set("sort_order", "desc");
+    url.searchParams.set("limit", "5");
+
+    const response = await fetcher(url, {
+      headers: TREASURY_HEADERS,
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!response.ok) return null;
+    const payload = (await response.json()) as FredObservationResponse;
+    const latest = payload.observations?.find(
+      (obs) => typeof obs.date === "string" && Number.isFinite(Number(obs.value)),
+    );
+    if (!latest?.date) return null;
+    const value = Number(latest.value);
+    if (!Number.isFinite(value)) return null;
+
+    return {
+      ...createReading({ ...source, frequency: "weekly", staleAfterDays: 14 }, value, latest.date, now),
+      seriesId: "WTREGEN",
+      sourceUrl: FRED_WTREGEN_SOURCE_URL,
+    };
+  } catch {
+    return null;
+  }
+}
 
 export async function fetchTreasuryReading(
   source: IndicatorSourceDefinition,
-  options: AdapterOptions = {},
+  options: AdapterOptions & { fredApiKey?: string } = {},
 ): Promise<IndicatorReading> {
   const now = options.now ?? new Date();
   const fetcher = options.fetcher ?? fetch;
@@ -51,7 +98,7 @@ export async function fetchTreasuryReading(
     url.searchParams.set("page[size]", "1");
 
     const response = await fetcher(url, {
-      headers: { Accept: "application/json" },
+      headers: TREASURY_HEADERS,
       signal: AbortSignal.timeout(8_000),
     });
 
@@ -66,6 +113,10 @@ export async function fetchTreasuryReading(
 
     return createReading(source, value, latest.record_date, now);
   } catch (error) {
+    if (options.fredApiKey) {
+      const fallback = await fetchFredTgaFallback(source, options.fredApiKey, now, fetcher);
+      if (fallback) return fallback;
+    }
     return unavailableReading(
       source,
       "source-failed",
@@ -83,7 +134,7 @@ async function fetchTreasuryDirectAuctionFallback(
   const today = now.toISOString().slice(0, 10);
   try {
     const response = await fetcher(TREASURYDIRECT_AUCTIONED_ENDPOINT, {
-      headers: { Accept: "application/json" },
+      headers: TREASURY_HEADERS,
       signal: AbortSignal.timeout(8_000),
     });
     if (!response.ok) return null;
@@ -136,7 +187,7 @@ export async function fetchTreasuryAuctionReading(
     url.searchParams.set("page[size]", "1");
 
     const response = await fetcher(url, {
-      headers: { Accept: "application/json" },
+      headers: TREASURY_HEADERS,
       signal: AbortSignal.timeout(8_000),
     });
     if (!response.ok) throw new Error(`Treasury Fiscal Data returned ${response.status}`);
@@ -179,7 +230,7 @@ export async function fetchTreasuryAuctionReading(
 
 export async function fetchTreasuryReadings(
   sources: readonly IndicatorSourceDefinition[],
-  options: AdapterOptions = {},
+  options: AdapterOptions & { fredApiKey?: string } = {},
 ) {
   return Promise.all(
     sources.map((source) =>
