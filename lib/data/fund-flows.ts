@@ -22,7 +22,14 @@ export type FundFlowTrailingSums = {
 };
 
 function consecutiveWeeks(weeks: readonly FundFlowWeek[]) {
-  return weeks.length === 4 && weeks.every((week, index) => index === 0 || Math.round((Date.parse(`${week.weekEnding}T00:00:00Z`) - Date.parse(`${weeks[index - 1].weekEnding}T00:00:00Z`)) / 86_400_000) === 7);
+  if (weeks.length !== 4) return false;
+  const times = weeks.map((week) => Date.parse(`${week.weekEnding}T00:00:00Z`));
+  for (let index = 1; index < times.length; index += 1) {
+    const gapDays = Math.round((times[index] - times[index - 1]) / 86_400_000);
+    if (gapDays < 5 || gapDays > 9) return false;
+  }
+  const spanDays = Math.round((times[3] - times[0]) / 86_400_000);
+  return spanDays >= 19 && spanDays <= 23;
 }
 
 export function trailingFourWeekSums(weeks: readonly FundFlowWeek[]): FundFlowTrailingSums | null {
