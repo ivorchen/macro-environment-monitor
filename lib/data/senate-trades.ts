@@ -1,5 +1,6 @@
 import {
   loadCachedProvider,
+  type CacheBackend,
   type CacheResultStatus,
   type IndicatorDataCache,
   type RequestGate,
@@ -141,7 +142,7 @@ export type SenateTradesResponse = {
   errorCode?: "configuration-required" | "quota-unavailable" | "source-failed" | "missing-data";
   errorMessage?: string;
   cache: {
-    backend: "redis" | "none";
+    backend: CacheBackend | "none";
     status: CacheResultStatus;
   };
 };
@@ -600,7 +601,7 @@ async function loadDataset(options: {
     return unavailableDataset({ now: options.now, code: "configuration-required", message: "Add FMP_API_KEY to load Senate disclosures." });
   }
   if (!options.requestGate) {
-    return unavailableDataset({ now: options.now, code: "quota-unavailable", message: "Redis quota protection is required for FMP Senate requests." });
+    return unavailableDataset({ now: options.now, code: "quota-unavailable", message: "A quota ledger is required for FMP Senate requests." });
   }
 
   try {

@@ -84,6 +84,27 @@ describe("public macro adapters", () => {
     expect(reading.observationDate).toBe("2026-08-17");
   });
 
+  it("falls back to FRED WTREGEN for TGA when Treasury Fiscal Data returns 503", async () => {
+    const source = FEATURED_SOURCE_DEFINITIONS.find((item) => item.id === "liquidity-tga")!;
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const target = String(input);
+      if (target.includes("api.fiscaldata.treasury.gov")) {
+        return new Response("Service Unavailable", { status: 503 });
+      }
+      return jsonResponse({
+        observations: [{ date: "2026-08-12", value: "902038" }],
+      });
+    }) as unknown as typeof fetch;
+
+    const reading = await fetchTreasuryReading(source, { fetcher, fredApiKey: "fred-key", now });
+
+    expect(reading.value).toBe(902038);
+    expect(reading.displayValue).toBe("$902B");
+    expect(reading.observationDate).toBe("2026-08-12");
+    expect(reading.seriesId).toBe("WTREGEN");
+    expect(reading.freshness).toBe("fresh");
+  });
+
   it("normalizes the latest Treasury auction offering amount", async () => {
     const source = FEATURED_SOURCE_DEFINITIONS.find(
       (item) => item.id === "liquidity-treasury-issuance",

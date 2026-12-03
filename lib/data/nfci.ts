@@ -1,5 +1,6 @@
 import {
   loadCachedProvider,
+  type CacheBackend,
   type CacheResultStatus,
   type IndicatorDataCache,
 } from "./cache";
@@ -36,7 +37,7 @@ export type NfciYtdResponse = {
   errorCode?: "configuration-required" | "source-failed" | "missing-observation";
   errorMessage?: string;
   cache: {
-    backend: "redis" | "none";
+    backend: CacheBackend | "none";
     status: CacheResultStatus;
   };
 };

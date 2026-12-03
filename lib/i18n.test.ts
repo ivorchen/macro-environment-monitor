@@ -26,6 +26,7 @@ describe("localization", () => {
   it("interpolates localized values", () => {
     expect(translate("en", "common.updated", { value: "Aug 31" })).toBe("Updated Aug 31");
     expect(translate("zh-CN", "senate.daysValue", { count: 12 })).toBe("12 天");
-    expect(translate("zh-TW", "source.redis", { hits: 4, misses: 2 })).toBe("Redis 快取：4 個來源命中，2 個已重新整理。");
+    expect(translate("zh-TW", "source.cache", { backend: "Cloudflare KV", hits: 4, misses: 2 }))
+      .toBe("Cloudflare KV 快取 · 4 個來源命中，2 個已重新整理。");
   });
 });

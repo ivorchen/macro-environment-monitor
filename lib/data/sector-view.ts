@@ -1,5 +1,5 @@
 import { fetchNasdaqEtfHistory, type NasdaqPrice } from "./adapters/nasdaq";
-import { loadCachedProvider, type CacheResultStatus, type IndicatorDataCache } from "./cache";
+import { loadCachedProvider, type CacheBackend, type CacheResultStatus, type IndicatorDataCache } from "./cache";
 
 export type SectorTrend = "leading" | "improving" | "mixed" | "weakening" | "lagging";
 
@@ -25,7 +25,7 @@ export type SectorViewResponse = {
   methodologyVersion: "sector-etf-risk-v1";
   benchmark: "SPY";
   sectors: SectorViewItem[];
-  cache: { backend: "redis" | "none"; status: CacheResultStatus };
+  cache: { backend: CacheBackend | "none"; status: CacheResultStatus };
 };
 
 const SECTORS = [

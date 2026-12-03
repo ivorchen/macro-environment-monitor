@@ -55,6 +55,20 @@ Warnings require two checks with the same issue, then are deduplicated per worke
 process; recovery is logged on the first fresh observation. A worker restart
 resets log deduplication. No alert channel is provisioned by default.
 
+On Cloudflare the `*/15 * * * *` Cron Trigger calls the same loaders directly
+with Workers KV and the configured provider bindings. It uses the next cron tick
+rather than a separate one-minute retry timer, then backs off independently per
+failing endpoint. It retains warning and recovery state in KV across isolates;
+deduplication is best effort because KV is eventually consistent. Use
+`wrangler tail` or Workers Logs (if enabled) to view the structured alert and
+recovery events. This is operational logging, not a new notification service.
+
+Test locally after building the Worker with
+`pnpm worker:preview --test-scheduled` and invoke
+`curl -X POST 'http://localhost:8787/cdn-cgi/local/scheduled?cron=*/15+*+*+*+*'`.
+Do not leave the Docker worker running against the same production origin
+after switching to the Worker scheduler.
+
 ## Derived scoring models
 
 `macro-risk-v1` combines liquidity and rates at 20% each, with inflation, labor, credit, and breadth at 15% each. Liquidity uses the NFCI level and four-week change; rates use the 10-year real yield and 2s10s curve; inflation uses core CPI and core PCE; labor uses payroll growth and unemployment; credit uses high-yield OAS and KRE/SPY relative performance; breadth uses RSP/SPY, IWM/SPY, and XLI/XLP relative performance. Each continuous input is clamped to a documented 0–100 threshold range in `lib/risk-score.ts`. Available component weights are renormalized when a complete component is missing, and input coverage is returned separately by `/api/risk-score`.

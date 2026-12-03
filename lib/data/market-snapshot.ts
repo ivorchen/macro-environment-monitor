@@ -1,5 +1,6 @@
 import {
   loadCachedProvider,
+  type CacheBackend,
   type CacheResultStatus,
   type IndicatorDataCache,
   type RequestGate,
@@ -35,7 +36,7 @@ export type MarketSnapshotResponse = {
   generatedAt: string;
   markets: MarketSnapshotItem[];
   cache: {
-    backend: "redis" | "none";
+    backend: CacheBackend | "none";
     status: CacheResultStatus;
   };
 };
@@ -85,7 +86,7 @@ async function fetchFmpQuote(
 ): Promise<PointResult> {
   if (!apiKey) return { point: null, error: "FMP_API_KEY is not configured." };
   if (!requestGate) {
-    return { point: null, error: "Redis quota protection is required for FMP requests." };
+    return { point: null, error: "A quota ledger is required for FMP requests." };
   }
 
   const budget = await requestGate();

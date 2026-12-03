@@ -1,4 +1,4 @@
-import { loadCachedProvider, type CacheResultStatus, type IndicatorDataCache } from "./cache";
+import { loadCachedProvider, type CacheBackend, type CacheResultStatus, type IndicatorDataCache } from "./cache";
 
 export type ReleaseRevisionKey = "payrolls" | "core-cpi";
 export type ReleaseRevisionStatus = "ready" | "unavailable";
@@ -32,7 +32,7 @@ export type ReleaseRevisionResponse = {
   source: "FRED";
   sourceUrl: string;
   series: ReleaseRevisionSeries[];
-  cache: { backend: "redis" | "none"; status: CacheResultStatus };
+  cache: { backend: CacheBackend | "none"; status: CacheResultStatus };
   errorMessage?: string;
 };
 

@@ -52,7 +52,7 @@ function createGeminiGenerator(
     const job = (async () => {
       if (!gate) {
         throw new MarketInsightError(
-          "Daily Gemini insight quota is unavailable because Redis is not configured.",
+          "The daily Gemini insight quota ledger is unavailable.",
           "configuration-required",
         );
       }
@@ -159,7 +159,7 @@ export async function POST() {
   if (!apiKey) {
     return errorResponse(
       new MarketInsightError(
-        "GEMINI_API_KEY is not configured in .env.local.",
+        "GEMINI_API_KEY is not configured for this deployment.",
         "configuration-required",
       ),
     );

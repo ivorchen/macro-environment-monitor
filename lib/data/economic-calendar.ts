@@ -1,4 +1,4 @@
-import { loadCachedProvider, type CacheResultStatus, type IndicatorDataCache } from "./cache";
+import { loadCachedProvider, type CacheBackend, type CacheResultStatus, type IndicatorDataCache } from "./cache";
 
 export type EconomicCalendarImportance = "high" | "medium";
 
@@ -33,7 +33,7 @@ export type EconomicCalendarResponse = {
   events: EconomicCalendarEvent[];
   source: "FRED";
   sourceUrl: string;
-  cache: { backend: "redis" | "none"; status: CacheResultStatus };
+  cache: { backend: CacheBackend | "none"; status: CacheResultStatus };
   errorMessage?: string;
 };
 

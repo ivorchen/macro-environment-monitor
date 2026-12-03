@@ -10,7 +10,9 @@ export async function GET() {
   const payload = await loadFundFlows({ cache: createRedisIndicatorCache() });
   return NextResponse.json(payload, {
     headers: {
-      "Cache-Control": hasCompleteLatestWeek(payload) ? "public, s-maxage=3600" : "no-store",
+      "Cache-Control": payload.status === "available" && hasCompleteLatestWeek(payload)
+        ? "public, s-maxage=3600"
+        : "no-store",
     },
   });
 }

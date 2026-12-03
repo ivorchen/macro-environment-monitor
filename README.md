@@ -6,11 +6,43 @@ A self-contained Next.js dashboard for evaluating whether the U.S. equity macro 
 
 At runtime the service depends **only** on:
 
-- **Redis** (`REDIS_URL`, optional `REDIS_KEY_PREFIX`) for shared caching, 6-hour AI insight/news caching, weekly baseline snapshots, and FMP/Gemini daily request gates.
+- **Shared storage** for provider and AI caches, weekly baselines, and the FMP/Gemini daily request gates. Docker uses Redis. Cloudflare Workers uses Workers KV for cached data and a SQLite-backed Durable Object for quota counters.
 - **API keys** (`GEMINI_API_KEY` + optional `GEMINI_MODEL`, `FRED_API_KEY`, and optional `BLS_API_KEY`, `BEA_API_KEY`, `CENSUS_API_KEY`, `FMP_API_KEY`).
 - **Bundled static files in `data/`** (`data/history-v2-alpha.json`, `data/episodes.json`), automatically packaged inside the Docker image.
 
 No Codex/ChatGPT desktop tasks, external databases, or local report schedulers are required.
+
+## Deploy to Cloudflare Workers
+
+The Cloudflare build uses vinext and Wrangler. It pre-renders the two dashboard pages, packages the Time Machine archive as a static asset, and runs the API routes on Workers. KV and the SQLite-backed quota ledger are available on Workers Free. [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) · [KV limits](https://developers.cloudflare.com/kv/platform/limits/)
+
+```bash
+pnpm install --frozen-lockfile
+APP_URL=http://127.0.0.1:8787 pnpm worker:build
+pnpm worker:preview --ip 127.0.0.1 --port 8787 --env-file "$PWD/.env.local"
+```
+
+The preview uses local KV and Durable Object state. For deployment, sign in with `pnpm exec wrangler login`, rebuild with `APP_URL` set to your final HTTPS origin, and run `pnpm worker:deploy --var APP_URL:https://your-domain.example --secrets-file <path-to-private-json>`. Use a JSON object containing your configured provider keys. Keep Redis settings out of the Cloudflare secrets. Wrangler provisions `CACHE_KV` on the initial deployment, and the migration creates the SQLite-backed `REQUEST_GATE` binding.
+
+Add the domain in **Cloudflare → Workers & Pages → macro-environment-monitor → Settings → Domains & Routes → Custom Domain** after Cloudflare DNS is active for it. The domain can remain registered at GoDaddy. Check the public dashboard and `/time-machine` before removing the Funnel endpoint. [Workers custom domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
+
+The KV namespace starts empty on first deployment. Historical baselines are bundled, while live caches, recent ICI history, and quota counters accumulate in the new deployment. The Redis-backed Docker launch and offline report publisher commands remain available for operators using Redis.
+
+The Worker uses a 15-minute UTC Cron Trigger to warm the same indicators and
+NFCI caches as the Docker background worker. It needs KV and the usual provider
+keys, not Redis or a separate process. Read the
+[refresh and alert policy](docs/data-sources.md#background-refresh-and-alerts)
+for the scheduler and log details.
+
+### GitHub Actions rollout
+
+[Cloudflare Workers CI](.github/workflows/cloudflare.yml) validates pushes to `codex/cloudflare-rollout` and pull requests targeting it. It runs tests, lint, type checking, a Worker build, and Wrangler’s deployment dry run without Cloudflare credentials.
+
+To enable deployment on successful pushes to the rollout branch:
+
+1. In the `cloudflare-production` GitHub environment, set `CLOUDFLARE_APP_URL` to the final HTTPS origin. Add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as secrets. Scope the token to the Cloudflare account that owns the Worker.
+2. For the first production release, supply provider settings as Worker secrets in Cloudflare or as the optional GitHub environment secret `CLOUDFLARE_PROVIDER_SECRETS_JSON`. Its value is a JSON object containing the same provider credentials accepted by the manual deployment command.
+3. Set the repository Actions variable `CLOUDFLARE_DEPLOY_ENABLED` to `true`.
 
 ## Project documentation
 

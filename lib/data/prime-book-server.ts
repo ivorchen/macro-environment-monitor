@@ -3,8 +3,10 @@ import "server-only";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
+import bundledObservations from "../../data/prime-book-observations.json";
 import { fetchOfrFormPfObservations } from "./adapters/ofr-form-pf";
 import { loadCachedProvider, type IndicatorDataCache } from "./cache";
+import { getWorkerStorage } from "./platform-storage";
 import { buildPrimeBookResponse, type PrimeBookRange, type PrimeBookRawObservation } from "./prime-book";
 
 export async function loadPrimeBook(options: {
@@ -18,11 +20,13 @@ export async function loadPrimeBook(options: {
   const dataPath = options.dataPath
     ?? process.env.PRIME_BOOK_DATA_PATH
     ?? path.join(process.cwd(), "data", "prime-book-observations.json");
-  let manualPayload: Record<string, unknown> = {};
-  try {
-    manualPayload = JSON.parse(await readFile(dataPath, "utf8")) as Record<string, unknown>;
-  } catch {
-    // The response keeps an absent or malformed manual source explicit.
+  let manualPayload: Record<string, unknown> = bundledObservations;
+  if (!getWorkerStorage()) {
+    try {
+      manualPayload = JSON.parse(await readFile(dataPath, "utf8")) as Record<string, unknown>;
+    } catch {
+      manualPayload = {};
+    }
   }
 
   let ofrObservations: PrimeBookRawObservation[] = [];

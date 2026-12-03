@@ -1,4 +1,4 @@
-import type { DailyInsightStore } from "./cache";
+import type { CacheBackend, DailyInsightStore } from "./cache";
 
 export const MARKET_NEWS_ACTIVE_CACHE_KEY = "market-news:v1:active";
 export const MARKET_NEWS_LATEST_CACHE_KEY = "market-news:v1:latest";
@@ -43,7 +43,7 @@ export type MarketNewsFeed = {
 export type MarketNewsResponse = {
   feed: MarketNewsFeed;
   cache: {
-    backend: "redis" | "none";
+    backend: CacheBackend | "none";
     status: "hit" | "stale" | "generated";
     expiresAt?: string;
   };

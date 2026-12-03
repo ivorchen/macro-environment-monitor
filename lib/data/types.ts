@@ -1,3 +1,5 @@
+import type { CacheBackend } from "./cache";
+
 export type SourceAdapter = "fred" | "treasury" | "bls" | "bea" | "census" | "nasdaq" | "polymarket";
 
 export type SourceClassification =
@@ -72,7 +74,7 @@ export type IndicatorApiResponse = {
   generatedAt: string;
   readings: IndicatorReading[];
   cache: {
-    backend: "redis" | "none";
+    backend: CacheBackend | "none";
     hits: SourceAdapter[];
     misses: SourceAdapter[];
     bypassed: SourceAdapter[];
