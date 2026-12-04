@@ -57,3 +57,9 @@ yarn-error.log*
 # Offline historical dataset cache
 /.cache/
 /data/history-v2-alpha.json.gz
+
+# Native iOS app build outputs
+/apps/ios/Packages/MacroMonitorKit/.build/
+/apps/ios/Packages/MacroMonitorKit/.swiftpm/
+/apps/ios/DerivedData/
+/apps/ios/*.xcodeproj/xcuserdata/
