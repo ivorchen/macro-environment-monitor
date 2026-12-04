@@ -62,7 +62,7 @@ export function WorkspaceNavigation<Value extends string>({
         </TabsList>
       )}
 
-      <div className="workspace-nav-actions flex max-w-full flex-wrap items-center gap-1.5">
+      <div className="workspace-nav-actions flex max-w-full flex-nowrap items-center gap-1.5">
         {children}
         {enabled && (
           <div className="workspace-nav-mobile min-w-0 max-w-full">

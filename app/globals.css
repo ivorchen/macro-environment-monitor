@@ -247,7 +247,7 @@ textarea {
   max-width: 1248px;
   margin: 0 auto;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
@@ -258,13 +258,6 @@ textarea {
   -webkit-backdrop-filter: blur(10px);
   border: 1px solid var(--tm-border);
   box-shadow: var(--tm-shadow-float);
-}
-
-@media (max-width: 900px) {
-  .macro-topbar-inner {
-    border-radius: 20px;
-    padding: 8px 10px;
-  }
 }
 
 .brand-pill {
@@ -308,7 +301,7 @@ textarea {
   border: 1px solid var(--tm-border);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1220px) {
   .macro-topbar .nav-pills {
     display: none;
   }
@@ -359,7 +352,7 @@ textarea {
   }
 }
 
-@media (width > 900px) {
+@media (width > 1220px) {
   .workspace-nav-mobile {
     display: none;
   }
