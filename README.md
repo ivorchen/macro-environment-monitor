@@ -1,6 +1,19 @@
 # Macro Environment Monitor
 
-A self-contained Next.js dashboard for evaluating whether the U.S. equity macro environment is supportive, neutral, or hostile. It combines a live, transparent 0–100 macro risk model (`macro-risk-v2-alpha`), a nine-pillar scorecard with pillar-aligned weekly deltas, authoritative public readings, Gemini-powered AI Market Insight & Google-Search-grounded Market News (6-hour Redis-cached), a U.S. sector view, delayed Senate disclosures, **Macro Time Machine (`/time-machine`)** historical crisis replay & What-If simulator, and device-local observation notes.
+**Live Dashboard:** [stocks.mem-dev.work](https://stocks.mem-dev.work/) · **Macro Time Machine:** [/time-machine](https://stocks.mem-dev.work/time-machine)
+
+A self-contained Next.js dashboard for evaluating whether the U.S. equity macro environment is supportive, neutral, or hostile. It combines a live, transparent 0–100 macro risk model (`macro-risk-v2-alpha`), a nine-pillar scorecard with pillar-aligned weekly deltas, authoritative public readings, Gemini-powered AI Market Insight (with an expandable standalone LLM prompt) & Google-Search-grounded Market News (6-hour cached), a U.S. sector view, delayed Senate disclosures, **Macro Time Machine (`/time-machine`)** historical crisis replay & What-If simulator, and device-local observation notes.
+
+## Screenshots
+
+### Overview & AI Market Insight
+![Macro Environment Monitor Overview](docs/screenshots/overview.png)
+
+### Macro Time Machine (`/time-machine`)
+![Macro Time Machine Crisis Replay & What-If Simulator](docs/screenshots/time-machine.png)
+
+### U.S. Sector Leadership
+![Macro Environment Monitor Sectors](docs/screenshots/sectors.png)
 
 ## Runtime dependencies
 
@@ -36,7 +49,7 @@ for the scheduler and log details.
 
 ### GitHub Actions rollout
 
-[Cloudflare Workers CI](.github/workflows/cloudflare.yml) validates pull requests targeting `main`, pushes to `main`, and semantic version tag pushes (`vX.Y.Z`). It runs tests, lint, type checking, a Worker build, and Wrangler’s deployment dry run without Cloudflare credentials.
+[Cloudflare Workers CI](.github/workflows/cloudflare.yml) is triggered only on semantic version tag pushes (`vX.Y.Z`). It runs tests, lint, type checking, a Worker build, Wrangler’s deployment dry run, and then deploys the production Worker.
 
 Production deployments are triggered **only** when a semantic version tag (e.g. `v0.1.0`) pointing to a commit on `main` is pushed. See the [Production Release & Rollout Policy](docs/release-process.md) for the required steps.
 
