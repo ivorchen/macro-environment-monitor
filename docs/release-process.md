@@ -21,7 +21,7 @@ pnpm worker:build
 pnpm exec tsc --noEmit
 ```
 
-Merge your PR or changes into `main` and push `main` to `origin`. Pushes and pull requests to `main` automatically run the `Validate Worker` job (tests, lint, Worker build, typecheck, and `wrangler deploy --dry-run`) without deploying.
+Merge your PR or changes into `main` and push `main` to `origin`. Cloudflare Workers workflow runs are triggered only by pushing a semantic version tag (`v*.*.*`).
 
 ### 2. Create and push a semantic version tag on `main`
 
