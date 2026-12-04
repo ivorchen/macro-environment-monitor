@@ -20,9 +20,6 @@ Copy `.env.example` to `.env.local` (gitignored) for local development.
 | `FMP_API_KEY` | Optional | Enables SPX/VIX/GCUSD/BTCUSD quotes and Senate disclosures (requires `REDIS_URL` for quota gating and a plan licensed for the deployment's use). |
 | `PRIME_BOOK_DATA_PATH` | Optional | Overrides default `data/prime-book-observations.json` for operator-managed licensed Prime Book JSON. |
 | `NEXT_STANDALONE` | Build-time (`"1"` in Docker) | Enables Next.js `output: "standalone"` (`next.config.ts`). |
-| `MOMENTS_APP_URL` | Optional (default `http://127.0.0.1:3000`) | Target origin for `pnpm moments:prepare`. |
-| `MOMENTS_OUTPUT_DIR` | Optional (default `reports/moments`) | Private output directory for Moments packages. |
-| `MOMENTS_BROWSER_CHANNEL` | Optional (default `chrome`) | Playwright Chromium channel for `pnpm moments:prepare`. |
 
 ## Coding & framework conventions
 

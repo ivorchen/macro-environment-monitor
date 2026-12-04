@@ -167,8 +167,7 @@ For optional ngrok alpha tunneling (`APP_URL=https://salute-pang-bottom.ngrok-fr
 ## Validate
 
 The nine-pillar alpha scoring rules and public-data proxy limitations are documented in
-[scoring-v2-alpha](docs/scoring-v2-alpha.md). Daily prepare-only Chinese image generation
-is documented in [moments-plan](docs/moments-plan.md); it never posts to WeChat.
+[scoring-v2-alpha](docs/scoring-v2-alpha.md).
 
 ```bash
 pnpm check

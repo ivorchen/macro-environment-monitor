@@ -140,10 +140,9 @@ Separate daily request gates prevent one feature from exhausting another:
 - Gemini AI Market Insight generation: 20 calls/day (checked only on cache miss/expiry)
 - Gemini Market News generation: 20 calls/day (checked only on cache miss/expiry)
 
-## Optional offline utilities & Moments pipeline
+## Optional offline utilities
 
 Runtime AI insight and Market News require **no** external desktop tasks—both generate directly via Gemini inside the service. Optional offline scripts remain available:
 
 1. **Manual Insight / News Publishers** (`pnpm insight:publish`, `pnpm news:publish`): Validate Markdown/JSON handoffs and write them to Redis ([reports/market-insights/README.md](../reports/market-insights/README.md), [reports/market-news/README.md](../reports/market-news/README.md)).
 2. **Historical Dataset Builder** (`pnpm time-machine:build`, `pnpm time-machine:verify`): Rebuilds and verifies `data/history-v2-alpha.json` offline from public historical series.
-3. **Daily Moments Package** ([docs/moments-plan.md](moments-plan.md), [scripts/prepare-moments.mjs](../scripts/prepare-moments.mjs)): Prepare-only Playwright screenshot and editorial card generator; never posts to WeChat.

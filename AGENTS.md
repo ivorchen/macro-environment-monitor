@@ -40,7 +40,7 @@ At runtime the service depends only on **Redis** (`REDIS_URL`) and configured **
 | AI Market Insight & Google-Search Market News | `app/api/market-insight/route.ts`, `lib/data/gemini-insight.ts`, `lib/data/market-insight.ts`, `app/api/market-news/route.ts`, `lib/data/gemini-news.ts`, `lib/data/market-news.ts`, `lib/use-auto-refresh.ts` |
 | Macro Time Machine (`/time-machine`) | `app/time-machine/page.tsx`, `app/api/time-machine/history/route.ts`, `lib/time-machine/`, `components/time-machine/`, `data/history-v2-alpha.json`, `data/episodes.json` |
 | Sector rankings, Senate data, positioning, fund flows, revisions | [Architecture and route map](docs/architecture.md) and the [Prime Book data contract](docs/prime-book-data.md) |
-| Optional offline CLI publishers or Moments workflow | [Insight contract](reports/market-insights/README.md), [news contract](reports/market-news/README.md), and [Moments plan](docs/moments-plan.md) |
+| Optional offline CLI publishers | [Insight contract](reports/market-insights/README.md) and [news contract](reports/market-news/README.md) |
 | Setup, Docker Compose, environment, or verification | [Development conventions](docs/conventions.md) and [README](README.md) |
 
 ## Invariants
