@@ -1,13 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { ChevronDown, LoaderCircle, Sparkles } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronDown, Copy, FileText, LoaderCircle, Sparkles } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { DailyMarketInsightResponse } from "@/lib/data/market-insight";
 import { useI18n } from "@/lib/i18n";
+import { buildStandaloneMacroPrompt } from "@/lib/standalone-macro-prompt";
 import { cacheExpiresAt, useAutoRefresh } from "@/lib/use-auto-refresh";
 
 type InsightStatus = "loading" | "ready" | "error";
@@ -46,8 +47,24 @@ export function AiMarketInsightPanel() {
   const [payload, setPayload] = useState<DailyMarketInsightResponse | null>(null);
   const [status, setStatus] = useState<InsightStatus>("loading");
   const [expanded, setExpanded] = useState(false);
+  const [promptOpen, setPromptOpen] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [generateNotice, setGenerateNotice] = useState<string | null>(null);
+  const copyResetTimerRef = useRef<number | null>(null);
+
+  const promptText = useMemo(
+    () => (promptOpen ? buildStandaloneMacroPrompt({ locale }) : ""),
+    [promptOpen, locale],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (copyResetTimerRef.current !== null) {
+        window.clearTimeout(copyResetTimerRef.current);
+      }
+    };
+  }, []);
 
   const load = useCallback(async (background = false) => {
     try {
@@ -118,25 +135,88 @@ export function AiMarketInsightPanel() {
     }
   };
 
+  const handleCopyPrompt = async () => {
+    setGenerateNotice(null);
+    const textToCopy = promptText || buildStandaloneMacroPrompt({ locale });
+
+    try {
+      let didCopy = false;
+
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(textToCopy);
+          didCopy = true;
+        } catch {
+          // Fall back to textarea copy below.
+        }
+      }
+
+      if (!didCopy && typeof document !== "undefined") {
+        const textarea = document.createElement("textarea");
+        textarea.value = textToCopy;
+        textarea.setAttribute("readonly", "");
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        didCopy = document.execCommand("copy");
+        document.body.removeChild(textarea);
+      }
+
+      if (!didCopy) {
+        throw new Error("Clipboard copy unavailable.");
+      }
+
+      setCopied(true);
+      if (copyResetTimerRef.current !== null) {
+        window.clearTimeout(copyResetTimerRef.current);
+      }
+      copyResetTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copyResetTimerRef.current = null;
+      }, 2200);
+    } catch {
+      setCopied(false);
+      setGenerateNotice(t("ai.copyPromptError"));
+    }
+  };
+
   const insight = payload?.insight;
   const content = insight && locale !== "en" ? insight.translations?.[locale] ?? insight : insight;
 
   return (
     <Card className="ai-insight-card flex min-h-[260px] flex-col rounded-2xl border-[var(--tm-border)] bg-[var(--tm-surface)] shadow-none xl:min-h-0">
       <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-2 pt-5">
-        <div className="flex items-center gap-2">
-          <Sparkles className="size-3.5 text-[var(--tm-accent)]" aria-hidden="true" />
-          <p className="tm-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[var(--tm-ink-muted)]">
-            {t("ai.eyebrow")}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <Sparkles className="size-3.5 text-[var(--tm-accent)]" aria-hidden="true" />
+            <p className="tm-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[var(--tm-ink-muted)]">
+              {t("ai.eyebrow")}
+            </p>
+          </div>
           <Badge
             variant="outline"
             className="tm-mono border-[var(--tm-border)] bg-[var(--tm-elevated)] text-[10px] tracking-[0.1em] text-[var(--tm-ink-secondary)]"
           >
             {insight?.model.startsWith("gemini") ? insight.model : t("ai.daily").toUpperCase()}
           </Badge>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className="ctrl-pill"
+            aria-controls="ai-market-insight-prompt"
+            aria-expanded={promptOpen}
+            onClick={() => setPromptOpen((current) => !current)}
+            title={t("ai.copyPromptTitle")}
+          >
+            <FileText className="size-3 text-[var(--tm-ink-muted)]" aria-hidden="true" />
+            <span>{promptOpen ? t("ai.hidePrompt") : t("ai.showPrompt")}</span>
+            <ChevronDown
+              className={`size-3 text-[var(--tm-ink-muted)] transition-transform ${promptOpen ? "rotate-180" : ""}`}
+              aria-hidden="true"
+            />
+          </button>
           <button
             type="button"
             className="ctrl-pill"
@@ -161,6 +241,34 @@ export function AiMarketInsightPanel() {
           >
             {generateNotice}
           </p>
+        )}
+
+        {promptOpen && (
+          <section
+            id="ai-market-insight-prompt"
+            className="mb-5 rounded-xl border border-[var(--tm-border)] bg-[var(--tm-recessed)] p-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs font-medium leading-5 text-[var(--tm-ink)] sm:text-sm">
+                {t("ai.promptPanelTitle")}
+              </p>
+              <button
+                type="button"
+                className="ctrl-pill shrink-0"
+                onClick={() => void handleCopyPrompt()}
+              >
+                {copied ? (
+                  <Check className="size-3 text-[var(--tm-positive)]" aria-hidden="true" />
+                ) : (
+                  <Copy className="size-3 text-[var(--tm-ink-muted)]" aria-hidden="true" />
+                )}
+                <span>{copied ? t("ai.copiedPrompt") : t("ai.copyPrompt")}</span>
+              </button>
+            </div>
+            <pre className="tm-mono mt-3 max-h-80 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-[var(--tm-border)] bg-[var(--tm-surface)] p-3.5 text-[11.5px] leading-relaxed text-[var(--tm-ink-secondary)]">
+              {promptText}
+            </pre>
+          </section>
         )}
 
         {status === "loading" && (
