@@ -1,0 +1,52 @@
+name: iOS CI
+
+on:
+  pull_request:
+    paths:
+      - "apps/ios/**"
+      - ".github/workflows/ios-ci.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/ios/**"
+      - ".github/workflows/ios-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: Test MacroMonitorKit and build iOS Simulator app
+    runs-on: macos-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Test MacroMonitorKit Swift package
+        working-directory: apps/ios/Packages/MacroMonitorKit
+        run: swift test
+
+      - name: Generate Xcode project
+        working-directory: apps/ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build MacroMonitoriOS for iOS Simulator
+        working-directory: apps/ios
+        run: |
+          xcodebuild \
+            -project MacroMonitoriOS.xcodeproj \
+            -scheme MacroMonitoriOS \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
