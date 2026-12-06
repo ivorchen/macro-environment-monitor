@@ -17,3 +17,14 @@ Dockerfile*
 compose*.yaml
 compose*.yml
 README.md
+
+dist
+.wrangler
+outputs
+.cache
+**/options-scan*.json
+**/Options Scan*.json
+reports/options-scan/
+reports/market-news/*.json
+reports/market-insights/*.md
+reports/moments/

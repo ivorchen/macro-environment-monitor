@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
 import type { DailyInsightStore, IndicatorDataCache, RequestGate } from "./cache";
+import type { OptionsScanDriveEnv } from "./options-scan-drive";
 
 /** The small subset of Cloudflare bindings used by the application. */
 export type WorkerKVNamespace = {
@@ -15,7 +16,7 @@ export type WorkerDurableObjectNamespace = {
   idFromName(name: string): unknown;
 };
 
-export type WorkerStorageEnv = {
+export type WorkerStorageEnv = OptionsScanDriveEnv & {
   CACHE_KV?: WorkerKVNamespace;
   REQUEST_GATE?: WorkerDurableObjectNamespace;
   ASSETS?: { fetch(request: Request): Promise<Response> };

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowDownRight,
@@ -21,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeSwitcher } from "@/components/theme-switcher";
+import { OptionsScanWorkspace } from "@/components/options-scan-workspace";
 import { WorkspaceNavigation } from "@/components/workspace-navigation";
 import { MarketSnapshotPanel } from "@/components/market-snapshot-panel";
 import { NfciYtdChart } from "@/components/nfci-ytd-chart";
@@ -45,6 +47,7 @@ import { useI18n, type MessageKey } from "@/lib/i18n";
 
 const DASHBOARD_NAVIGATION = [
   { value: "overview", label: "nav.overview" },
+  { value: "options", label: "nav.optionsScan" },
   { value: "indicators", label: "nav.indicators" },
   { value: "sectors", label: "nav.sectors" },
   { value: "senate", label: "nav.senate" },
@@ -142,10 +145,26 @@ export function MacroDashboard() {
   const [pillars, setPillars] = useState<Pillar[]>(() => INITIAL_PILLARS.map((pillar) => ({ ...pillar, score: 0, trend: "Stable" })));
   const [riskScore, setRiskScore] = useState<RiskScoreResponse | null>(null);
   const [riskStatus, setRiskStatus] = useState<"loading" | "ready" | "unavailable">("loading");
-  const [activeTab, setActiveTab] = useState("overview");
+  const [dashboardTab, setDashboardTab] = useState("overview");
+  const [direction, setDirection] = useState<"ltr" | "rtl">("ltr");
+  const pathname = usePathname();
+  const isOptionsScan = pathname === "/options-scan";
+  const activeTab = isOptionsScan ? "options" : dashboardTab;
+
+  function selectTab(value: string) {
+    if (value === "options") {
+      if (!isOptionsScan) window.history.pushState(null, "", "/options-scan");
+      return;
+    }
+    setDashboardTab(value);
+    if (isOptionsScan) window.history.pushState(null, "", "/");
+  }
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setNow(new Date()), 0);
+    const timer = window.setTimeout(() => {
+      setNow(new Date());
+      setDirection(document.documentElement.dir === "rtl" ? "rtl" : "ltr");
+    }, 0);
     const interval = window.setInterval(() => setNow(new Date()), 60_000);
     return () => {
       window.clearTimeout(timer);
@@ -190,12 +209,12 @@ export function MacroDashboard() {
   return (
     <TooltipProvider>
       <main className="macro-shell">
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <header className="macro-topbar">
+        <Tabs dir={direction} value={activeTab} onValueChange={selectTab}>
+          <header className="macro-topbar dashboard-topbar">
             <div className="macro-topbar-inner">
               <button
                 type="button"
-                onClick={() => setActiveTab("overview")}
+                onClick={() => selectTab("overview")}
                 className="brand-pill"
                 aria-label={t("nav.home")}
               >
@@ -212,7 +231,7 @@ export function MacroDashboard() {
               <WorkspaceNavigation
                 options={DASHBOARD_NAVIGATION}
                 value={activeTab}
-                onValueChange={setActiveTab}
+                onValueChange={selectTab}
                 tabClassName="px-3 py-1.5 text-[12.5px]"
               >
                 <Link
@@ -221,7 +240,7 @@ export function MacroDashboard() {
                   className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--tm-accent)]/35 bg-[var(--tm-accent-soft)] px-3 text-[11.5px] font-medium text-[var(--tm-accent)] transition-all hover:border-[var(--tm-accent)] active:scale-[0.96]"
                 >
                   <History className="size-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">{t("nav.timeMachine")}</span>
+                  <span className="dashboard-time-machine-label hidden sm:inline">{t("nav.timeMachine")}</span>
                 </Link>
                 <ThemeSwitcher />
                 <LanguageSwitcher />
@@ -456,7 +475,7 @@ export function MacroDashboard() {
                         </p>
                         <CardTitle className="font-display text-2xl font-semibold tracking-[-0.03em] text-[var(--tm-ink)]">{t("overview.scorecard")}</CardTitle>
                       </div>
-                      <Button variant="ghost" size="sm" className="text-xs font-medium text-[var(--tm-accent)]" onClick={() => setActiveTab("indicators")}>
+                      <Button variant="ghost" size="sm" className="text-xs font-medium text-[var(--tm-accent)]" onClick={() => selectTab("indicators")}>
                         {t("overview.allIndicators")} <ChevronRight className="size-4" />
                       </Button>
                     </CardHeader>
@@ -515,6 +534,10 @@ export function MacroDashboard() {
                   <MarketNewsPanel />
                 </div>
               </div>
+            </TabsContent>
+
+            <TabsContent value="options" className="m-0 focus-visible:outline-none">
+              <OptionsScanWorkspace direction={direction} />
             </TabsContent>
 
             <TabsContent value="sectors" className="m-0 focus-visible:outline-none">

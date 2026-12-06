@@ -260,6 +260,28 @@ textarea {
   box-shadow: var(--tm-shadow-float);
 }
 
+.options-card-list {
+  container: option-cards / inline-size;
+}
+
+.options-card-grid {
+  display: grid;
+  gap: 12px;
+}
+
+@container option-cards (min-width: 52rem) {
+  .options-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @supports (grid-template-rows: subgrid) {
+    .options-candidate-card {
+      grid-row: span 5;
+      grid-template-rows: subgrid;
+    }
+  }
+}
+
 .brand-pill {
   display: inline-flex;
   align-items: center;
@@ -299,6 +321,27 @@ textarea {
   border-radius: 9999px;
   background: var(--tm-mat);
   border: 1px solid var(--tm-border);
+}
+
+.dashboard-topbar .brand-pill {
+  min-inline-size: 0;
+}
+
+.dashboard-topbar .brand-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-topbar :is(.nav-pills, .workspace-nav-actions) {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+@media (1220px < width < 1320px) {
+  .dashboard-topbar .dashboard-time-machine-label {
+    display: none;
+  }
 }
 
 @media (max-width: 1220px) {
