@@ -29,7 +29,7 @@ The Cloudflare Worker's existing 15-minute cron checks the file at 8:45 a.m. Ame
 
 ## Publish a completed report
 
-The shared chat is a read-only snapshot. A trusted publisher can also send a JSON report directly to the app. Keep the publisher credential in the app and the trusted publisher environment. In Docker or Next.js use `OPTIONS_SCAN_PUBLISH_TOKEN` and Redis. In Cloudflare Workers set the token as a secret and use the existing SQLite-backed Durable Object binding.
+The shared chat is a read-only snapshot. A trusted publisher can also send a JSON report directly to the app. Keep the publisher credential in the app and the trusted publisher environment. In Docker or Next.js use `OPTIONS_SCAN_PUBLISH_TOKEN` and Redis. In Cloudflare Workers use the existing SQLite-backed Durable Object binding. The release workflow accepts a separate optional `OPTIONS_SCAN_PUBLISH_TOKEN` secret in the GitHub `cloudflare-production` environment. If set, it takes precedence over a token in the provider-secrets JSON.
 
 ```sh
 curl --fail-with-body \

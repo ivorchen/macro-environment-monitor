@@ -82,16 +82,29 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           PROVIDER_SECRETS_JSON: ${{ secrets.CLOUDFLARE_PROVIDER_SECRETS_JSON }}
+          OPTIONS_SCAN_PUBLISH_TOKEN: ${{ secrets.OPTIONS_SCAN_PUBLISH_TOKEN }}
         run: |
           set -euo pipefail
           : "${CLOUDFLARE_ACCOUNT_ID:?Set CLOUDFLARE_ACCOUNT_ID}"
           : "${CLOUDFLARE_API_TOKEN:?Set CLOUDFLARE_API_TOKEN}"
           deploy_args=(--var "APP_URL:${APP_URL}")
-          if [ -n "$PROVIDER_SECRETS_JSON" ]; then
+          if [ -n "$PROVIDER_SECRETS_JSON" ] || [ -n "$OPTIONS_SCAN_PUBLISH_TOKEN" ]; then
             umask 077
             secrets_file=$(mktemp "$RUNNER_TEMP/macro-provider-secrets.XXXXXX.json")
             trap 'rm -f "$secrets_file"' EXIT
-            printf '%s' "$PROVIDER_SECRETS_JSON" > "$secrets_file"
+            node --input-type=module > "$secrets_file" <<'JS'
+            let secrets;
+            try {
+              secrets = JSON.parse(process.env.PROVIDER_SECRETS_JSON || "{}");
+              if (!secrets || typeof secrets !== "object" || Array.isArray(secrets)) throw new Error();
+            } catch {
+              throw new Error("CLOUDFLARE_PROVIDER_SECRETS_JSON must be a JSON object.");
+            }
+
+            const token = process.env.OPTIONS_SCAN_PUBLISH_TOKEN?.trim();
+            if (token) secrets.OPTIONS_SCAN_PUBLISH_TOKEN = token;
+            process.stdout.write(JSON.stringify(secrets));
+            JS
             deploy_args+=(--secrets-file "$secrets_file")
           fi
           pnpm worker:deploy "${deploy_args[@]}"
