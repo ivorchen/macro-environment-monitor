@@ -88,7 +88,8 @@ async function getAccessToken(account: ReturnType<typeof parseServiceAccount>, f
   try {
     response = await fetcher(account.tokenUri, {
       method: "POST",
-      redirect: "error",
+      // Workers supports manual redirects. The status check below rejects 3xx.
+      redirect: "manual",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
       signal: requestSignal(),
@@ -150,7 +151,7 @@ export async function downloadOptionsScanFromDrive(
   const url = `${DRIVE_ENDPOINT}/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`;
   let response: Response;
   try {
-    response = await fetcher(url, { headers: { authorization: `Bearer ${token}` }, signal: requestSignal() });
+    response = await fetcher(url, { redirect: "manual", headers: { authorization: `Bearer ${token}` }, signal: requestSignal() });
   } catch { throw new OptionsScanDriveError("Google Drive report request failed or timed out."); }
   if (!response.ok) throw new OptionsScanDriveError(`Google Drive report download failed (HTTP ${response.status}).`);
   const text = await readLimited(response);
