@@ -4,6 +4,7 @@ import { createKvIndicatorCache, runWithWorkerStorage, type WorkerStorageEnv } f
 import { TIME_MACHINE_ARCHIVE_ASSET } from "../lib/time-machine/worker-assets";
 
 import { refreshMacroData, type ProviderKeys } from "./macro-refresh";
+import { refreshOptionsScanFromDrive } from "./options-scan-refresh";
 
 export { RequestGate } from "./request-gate";
 
@@ -12,11 +13,22 @@ type WorkerEnv = WorkerStorageEnv & ProviderKeys & NonNullable<Parameters<typeof
 const worker = {
   async scheduled(controller: { scheduledTime: number }, env: WorkerEnv) {
     if (!env.CACHE_KV) throw new Error("Macro refresh requires the CACHE_KV binding");
-    await refreshMacroData({
-      cache: createKvIndicatorCache(env.CACHE_KV),
-      keys: env,
-      scheduledAt: controller.scheduledTime,
-    });
+    const results = await Promise.allSettled([
+      refreshMacroData({
+        cache: createKvIndicatorCache(env.CACHE_KV),
+        keys: env,
+        scheduledAt: controller.scheduledTime,
+      }),
+      runWithWorkerStorage(env, async () => {
+        const result = await refreshOptionsScanFromDrive(env, controller.scheduledTime);
+        if (result !== "outside-window" && result !== "disabled") {
+          console.info("Options scan Drive import:", result);
+        }
+      }),
+    ]);
+    const errors = results.flatMap((result) => result.status === "rejected" ? [result.reason] : []);
+    if (errors.length === 1) throw errors[0];
+    if (errors.length > 1) throw new AggregateError(errors, "Scheduled dashboard refreshes failed.");
   },
 
   async fetch(request: Request, env: WorkerEnv, ctx: Parameters<typeof handler.fetch>[2]) {

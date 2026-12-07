@@ -57,3 +57,8 @@ yarn-error.log*
 # Offline historical dataset cache
 /.cache/
 /data/history-v2-alpha.json.gz
+
+# Generated options scan reports
+options-scan*.json
+Options Scan*.json
+/reports/options-scan/

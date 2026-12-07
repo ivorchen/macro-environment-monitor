@@ -17,6 +17,7 @@ type IndicatorRedisClient = {
     value: string,
     options: { EX: number; NX?: boolean },
   ): Promise<string | null>;
+  eval(script: string, options: { keys: string[]; arguments: string[] }): Promise<unknown>;
   incr(key: string): Promise<number>;
   expire(key: string, seconds: number): Promise<number>;
 };
@@ -31,7 +32,7 @@ const globalForRedis = globalThis as typeof globalThis & {
   macroMonitorRedisConnection?: RedisConnectionHandle;
 };
 
-async function redisClient(redisUrl: string) {
+export async function redisClient(redisUrl: string) {
   const current = globalForRedis.macroMonitorRedisConnection;
   if (current && current.url === redisUrl && current.client.isOpen) {
     return current.promise;

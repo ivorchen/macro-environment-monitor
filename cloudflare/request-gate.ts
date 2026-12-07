@@ -1,3 +1,5 @@
+import { handleOptionsScanStore } from "./options-scan-store";
+
 /**
  * SQLite-backed Durable Object for daily provider quotas.
  * The increment is a single SQL write, so concurrent requests cannot both pass
@@ -14,6 +16,9 @@ export class RequestGate {
   }
 
   async fetch(request: Request): Promise<Response> {
+    if (new URL(request.url).pathname === "/options-scan") {
+      return handleOptionsScanStore(request, this.sql);
+    }
     if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
     let body: { namespace?: unknown; limit?: unknown } | null;
     try {
