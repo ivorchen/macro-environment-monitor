@@ -7,7 +7,7 @@ vi.mock("../lib/data/options-scan-drive", () => ({ downloadOptionsScanFromDrive:
 
 import { GET } from "../app/api/options-scan/route";
 import { runWithWorkerStorage } from "../lib/data/platform-storage";
-import { isOptionsScanImportTime, refreshOptionsScanFromDrive } from "./options-scan-refresh";
+import { refreshOptionsScanFromDrive } from "./options-scan-refresh";
 import { RequestGate } from "./request-gate";
 
 const scheduledAt = Date.parse("2026-12-07T13:45:00Z");
@@ -32,12 +32,10 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-it("starts at 8:45 Toronto time in winter and summer and closes after the retry window", () => {
-  expect(isOptionsScanImportTime(Date.parse("2026-12-07T13:30:00Z"))).toBe(false);
-  expect(isOptionsScanImportTime(scheduledAt)).toBe(true);
-  expect(isOptionsScanImportTime(Date.parse("2026-07-08T12:45:00Z"))).toBe(true);
-  expect(isOptionsScanImportTime(Date.parse("2026-12-07T14:30:00Z"))).toBe(true);
-  expect(isOptionsScanImportTime(Date.parse("2026-12-07T14:45:00Z"))).toBe(false);
+it("starts at 8:45 Toronto time in winter and summer", async () => {
+  await expect(refreshOptionsScanFromDrive({}, Date.parse("2026-12-07T13:30:00Z"))).resolves.toBe("outside-window");
+  await expect(refreshOptionsScanFromDrive({}, scheduledAt)).resolves.toBe("disabled");
+  await expect(refreshOptionsScanFromDrive({}, Date.parse("2026-07-08T12:45:00Z"))).resolves.toBe("disabled");
 });
 
 it("skips missing configuration and rejects a partial configuration before downloading", async () => {
@@ -67,7 +65,11 @@ it("publishes today's Drive report through the real Worker store and preserves i
     };
 
     await runWithWorkerStorage(env, async () => {
-      expect(await refreshOptionsScanFromDrive(env, scheduledAt)).toBe("created");
+      const lateTick = Date.parse("2026-12-07T15:00:00Z");
+      expect(await refreshOptionsScanFromDrive(env, lateTick)).toBe("created");
+      download.mockClear();
+      expect(await refreshOptionsScanFromDrive(env, lateTick)).toBe("already-current");
+      expect(download).not.toHaveBeenCalled();
       expect(await refreshOptionsScanFromDrive(env, scheduledAt)).toBe("unchanged");
       download.mockResolvedValueOnce({ ...report, generatedAt: "2026-12-07T13:31:00Z" });
       expect(await refreshOptionsScanFromDrive(env, scheduledAt)).toBe("conflict");

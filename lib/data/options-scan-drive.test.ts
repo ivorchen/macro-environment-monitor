@@ -24,6 +24,7 @@ function env(): { OPTIONS_SCAN_DRIVE_FILE_ID: string; OPTIONS_SCAN_DRIVE_SERVICE
 
 function fetcherFor(body: string, status = 200, headers?: HeadersInit) {
   return async (input: RequestInfo | URL, init?: RequestInit) => {
+    expect(init?.redirect).toBe("manual");
     const url = String(input);
     if (url === "https://oauth2.googleapis.com/token") {
       expect(init?.method).toBe("POST");
@@ -53,6 +54,15 @@ describe("downloadOptionsScanFromDrive", () => {
   it("rejects oversized reports before parsing, including without Content-Length", async () => {
     const oversized = "{" + "x".repeat(OPTIONS_SCAN_MAX_BYTES + 1) + "}";
     await expect(downloadOptionsScanFromDrive(env(), fetcherFor(oversized))).rejects.toThrow("exceeds");
+  });
+
+  it("rejects OAuth redirects without sending the assertion to another host", async () => {
+    const redirect = async (input: RequestInfo | URL, init?: RequestInit) => {
+      expect(String(input)).toBe("https://oauth2.googleapis.com/token");
+      expect(init?.redirect).toBe("manual");
+      return Response.redirect("https://example.com/token", 307);
+    };
+    await expect(downloadOptionsScanFromDrive(env(), redirect)).rejects.toThrow("HTTP 307");
   });
 
   it("rejects Drive HTTP errors without exposing response content", async () => {

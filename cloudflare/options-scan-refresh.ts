@@ -9,14 +9,14 @@ const torontoTime = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 
-export function isOptionsScanImportTime(scheduledAt: number) {
+function optionsScanLocalMinutes(scheduledAt: number) {
   const [hour, minute] = torontoTime.format(scheduledAt).split(":").map(Number);
-  const minutes = hour * 60 + minute;
-  return minutes >= 8 * 60 + 45 && minutes <= 9 * 60 + 30;
+  return hour * 60 + minute;
 }
 
 export async function refreshOptionsScanFromDrive(env: OptionsScanDriveEnv, scheduledAt: number) {
-  if (!isOptionsScanImportTime(scheduledAt)) return "outside-window";
+  const minutes = optionsScanLocalMinutes(scheduledAt);
+  if (minutes < 8 * 60 + 45) return "outside-window";
   if (!env.OPTIONS_SCAN_DRIVE_FILE_ID && !env.OPTIONS_SCAN_DRIVE_SERVICE_ACCOUNT_JSON) return "disabled";
   if (!env.OPTIONS_SCAN_DRIVE_FILE_ID || !env.OPTIONS_SCAN_DRIVE_SERVICE_ACCOUNT_JSON) {
     throw new Error("Options scan Drive import requires both the file ID and service account credentials.");
@@ -26,9 +26,16 @@ export async function refreshOptionsScanFromDrive(env: OptionsScanDriveEnv, sche
   if (!store) throw new Error("Options scan Drive import requires report storage.");
 
   const now = new Date(scheduledAt);
+  const today = optionsScanDate(now);
+  if (minutes > 9 * 60 + 30) {
+    const stored = await store.get();
+    if (stored && typeof stored === "object" && "reportDate" in stored && stored.reportDate === today) {
+      return "already-current";
+    }
+  }
   const report = parseOptionsScanReport(await downloadOptionsScanFromDrive(env));
   const generatedAt = report.generatedAt;
-  if (report.reportDate !== optionsScanDate(now) || isOptionsScanStale(report, now)) return "waiting-for-today";
+  if (report.reportDate !== today || isOptionsScanStale(report, now)) return "waiting-for-today";
   if (!generatedAt || Date.parse(generatedAt) > scheduledAt + 5 * 60_000) {
     throw new Error("The Drive report has a future generation timestamp.");
   }
