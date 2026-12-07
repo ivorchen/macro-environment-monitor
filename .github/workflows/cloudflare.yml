@@ -92,7 +92,7 @@ jobs:
             umask 077
             secrets_file=$(mktemp "$RUNNER_TEMP/macro-provider-secrets.XXXXXX.json")
             trap 'rm -f "$secrets_file"' EXIT
-            node --input-type=module > "$secrets_file" <<'JS'
+            node --input-type=module -e '
             let secrets;
             try {
               secrets = JSON.parse(process.env.PROVIDER_SECRETS_JSON || "{}");
@@ -104,7 +104,7 @@ jobs:
             const token = process.env.OPTIONS_SCAN_PUBLISH_TOKEN?.trim();
             if (token) secrets.OPTIONS_SCAN_PUBLISH_TOKEN = token;
             process.stdout.write(JSON.stringify(secrets));
-            JS
+            ' > "$secrets_file"
             deploy_args+=(--secrets-file "$secrets_file")
           fi
           pnpm worker:deploy "${deploy_args[@]}"
