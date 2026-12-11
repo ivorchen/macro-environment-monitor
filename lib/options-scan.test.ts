@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { RiskScoreResponse } from "@/lib/risk-score";
+import { optionsScanTaskPrompt } from "./options-scan-prompt";
 import { getOptionsScanHorizon, getOptionsScanPosture, isOptionsScanStale, parseOptionsScanReport } from "./options-scan";
 
 const now = new Date("2026-12-07T13:30:00Z");
@@ -118,4 +119,14 @@ describe("Options Scan source data", () => {
     expect(() => parseOptionsScanReport({ ...archive, horizons: { oneMonth: { calls: [], puts: [] } } }, true))
       .toThrow("complete oneMonth and oneYear sides");
   });
+});
+
+
+it("provides a standalone scan prompt without private publishing instructions", () => {
+  const prompt = optionsScanTaskPrompt("https://example.com");
+  expect(prompt).toContain("https://example.com/api/risk-score");
+  expect(prompt).toContain('"oneYear"');
+  expect(prompt).toContain("downloadable .json file");
+  expect(prompt).toContain('Use kind "next-session" whenever sessionDate is later');
+  expect(prompt).not.toMatch(/google drive|drive\.google\.com|options-scan-YYYY|upload|daily at 8:30/i);
 });
