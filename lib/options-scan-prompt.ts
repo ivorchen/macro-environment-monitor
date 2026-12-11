@@ -46,7 +46,7 @@ Return the complete report as one JSON object. If file creation is available, de
   "sources": [{"label": "Source name", "url": "HTTPS URL"}]
 }
 
-Use kind "next-session" for a closure and "premarket" for an open trading day. Replace macro with the exact risk-score response object when retrieved. The top-level calls and puts are the two-week horizon for backward compatibility; horizons.oneMonth and horizons.oneYear are required and contain the corresponding month and year candidates. Each calls or puts item in every horizon has the following shape. Array order is ranking order. All null fields accept a verified value of the stated type when available.
+Set reportDate to the Toronto calendar date of the actual generatedAt timestamp. Use kind "premarket" when sessionDate equals reportDate. Use kind "next-session" whenever sessionDate is later than reportDate, including a weekend, holiday, or an evening Run now preview for the next trading session. Verify those date comparisons before uploading. Replace macro with the exact risk-score response object when retrieved. The top-level calls and puts are the two-week horizon for backward compatibility; horizons.oneMonth and horizons.oneYear are required and contain the corresponding month and year candidates. Each calls or puts item in every horizon has the following shape. Array order is ranking order. All null fields accept a verified value of the stated type when available.
 {
   "ticker": "SYMBOL",
   "price": 0.01,
