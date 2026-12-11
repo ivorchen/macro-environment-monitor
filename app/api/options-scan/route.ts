@@ -65,8 +65,7 @@ async function readBody(request: Request): Promise<unknown> {
 export async function GET() {
   const store = createOptionsScanStore();
   const worker = getWorkerStorage();
-  const driveConfigured = Boolean(worker?.OPTIONS_SCAN_DRIVE_FILE_ID?.trim()
-    && worker.OPTIONS_SCAN_DRIVE_SERVICE_ACCOUNT_JSON?.trim());
+  const driveConfigured = Boolean(worker?.OPTIONS_SCAN_DRIVE_SERVICE_ACCOUNT_JSON?.trim());
   let publicationAvailable = Boolean(store && (driveConfigured || process.env.OPTIONS_SCAN_PUBLISH_TOKEN?.trim()));
   const published = await readPublishedReport(store).catch(() => {
     publicationAvailable = false;

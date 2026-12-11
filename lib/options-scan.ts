@@ -1,6 +1,8 @@
 import type { RiskScoreComponent, RiskScoreResponse, WeeklyRiskBaseline } from "./risk-score";
 
 export const OPTIONS_SCAN_TIME_ZONE = "America/Toronto";
+export const OPTIONS_SCAN_DRIVE_FOLDER_ID = "13mJiHcbYoZayOJDjBxEske-DpRa8nQ8t";
+export const OPTIONS_SCAN_FILE_PREFIX = "options-scan";
 export const OPTIONS_SCAN_MIN_COVERAGE = 75;
 export const OPTIONS_SCAN_AGGRESSIVE_ABOVE = 60;
 export const OPTIONS_SCAN_DEFENSIVE_AT_MOST = 40;

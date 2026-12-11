@@ -1,4 +1,4 @@
-import { OPTIONS_SCAN_MAX_BYTES } from "../options-scan";
+import { OPTIONS_SCAN_DRIVE_FOLDER_ID, OPTIONS_SCAN_FILE_PREFIX, OPTIONS_SCAN_MAX_BYTES } from "../options-scan";
 
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
 const TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
@@ -6,11 +6,16 @@ const DRIVE_ENDPOINT = "https://www.googleapis.com/drive/v3/files";
 const REQUEST_TIMEOUT_MS = 15_000;
 
 export type OptionsScanDriveEnv = {
-  OPTIONS_SCAN_DRIVE_FILE_ID?: string;
   OPTIONS_SCAN_DRIVE_SERVICE_ACCOUNT_JSON?: string;
 };
 
 type ServiceAccount = { client_email?: unknown; private_key?: unknown; token_uri?: unknown };
+
+type DriveFileList = {
+  files?: { id?: string; name?: string; mimeType?: string }[];
+  nextPageToken?: string;
+  incompleteSearch?: boolean;
+};
 
 export class OptionsScanDriveError extends Error {
   constructor(message: string) {
@@ -137,17 +142,59 @@ async function readLimited(response: Response) {
   catch { throw new OptionsScanDriveError("Google Drive report is not valid UTF-8."); }
 }
 
+async function findLatestScanFile(token: string, fetcher: typeof fetch) {
+  const url = new URL(DRIVE_ENDPOINT);
+  url.search = new URLSearchParams({
+    q: `'${OPTIONS_SCAN_DRIVE_FOLDER_ID}' in parents and trashed = false and name contains '${OPTIONS_SCAN_FILE_PREFIX}'`,
+    orderBy: "createdTime desc,name desc",
+    fields: "nextPageToken,incompleteSearch,files(id,name,mimeType)",
+    pageSize: "100",
+    supportsAllDrives: "true",
+    includeItemsFromAllDrives: "true",
+  }).toString();
+
+  do {
+    let result: DriveFileList;
+    try {
+      const response = await fetcher(url.href, {
+        redirect: "manual",
+        headers: { authorization: `Bearer ${token}` },
+        signal: requestSignal(),
+      });
+      if (!response.ok) throw new OptionsScanDriveError(`Google Drive folder listing failed (HTTP ${response.status}).`);
+      result = await response.json() as DriveFileList;
+    } catch (error) {
+      if (error instanceof OptionsScanDriveError) throw error;
+      throw new OptionsScanDriveError("Google Drive folder listing failed or returned invalid JSON.");
+    }
+    if (!Array.isArray(result?.files)) throw new OptionsScanDriveError("Google Drive folder listing returned no file list.");
+    if (result.incompleteSearch) throw new OptionsScanDriveError("Google Drive folder listing was incomplete.");
+
+    const latest = result.files.find(({ name, mimeType }) =>
+      name?.startsWith(OPTIONS_SCAN_FILE_PREFIX)
+      && !mimeType?.startsWith("application/vnd.google-apps.")
+      && (mimeType === "application/json" || name.toLowerCase().endsWith(".json")));
+    if (latest) {
+      if (!latest.id || !/^[A-Za-z0-9_-]+$/.test(latest.id)) {
+        throw new OptionsScanDriveError("Google Drive returned an invalid report file ID.");
+      }
+      return latest.id;
+    }
+    if (!result.nextPageToken) return null;
+    url.searchParams.set("pageToken", result.nextPageToken);
+  } while (true);
+}
+
 export async function downloadOptionsScanFromDrive(
   env: OptionsScanDriveEnv,
   fetcher: typeof fetch = fetch,
 ): Promise<unknown> {
-  const fileId = env.OPTIONS_SCAN_DRIVE_FILE_ID?.trim();
   const serviceJson = env.OPTIONS_SCAN_DRIVE_SERVICE_ACCOUNT_JSON?.trim();
-  if (!fileId && !serviceJson) return null;
-  if (!fileId || !serviceJson) throw new OptionsScanDriveError("Google Drive import requires both file ID and service-account JSON.");
-  if (!/^[A-Za-z0-9_-]{1,512}$/.test(fileId)) throw new OptionsScanDriveError("Google Drive file ID is invalid.");
+  if (!serviceJson) return null;
   const account = parseServiceAccount(serviceJson);
   const token = await getAccessToken(account, fetcher);
+  const fileId = await findLatestScanFile(token, fetcher);
+  if (!fileId) return null;
   const url = `${DRIVE_ENDPOINT}/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`;
   let response: Response;
   try {
