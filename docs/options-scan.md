@@ -19,13 +19,13 @@ Weak pillars score 40 or less. The task weighs each pillar's observation date, r
 
 ## Scheduled Google Drive import
 
-The daily 8:30 a.m. Toronto task replaces the contents of the same private `options-scan-latest.json` file after validating the report and counting all six lists. It retains the chat download when the Drive write fails. The task owner needs Drive write access to that file.
+The daily 8:30 a.m. Toronto task validates the JSON and counts all six lists before uploading the report to the private [option-scanner folder](https://drive.google.com/drive/folders/13mJiHcbYoZayOJDjBxEske-DpRa8nQ8t). It names each upload `options-scan-YYYY-MM-DDTHH-mm-ss.SSSZ.json` using the report’s UTC `generatedAt`. The task owner needs permission to add files to the folder. The task verifies the new file and retains the chat download if publication fails.
 
-The Cloudflare Worker's existing 15-minute cron checks the file at 8:45 a.m. America/Toronto and at 9:00, 9:15, and 9:30 for late reports. If today’s report is still missing after 9:30, it keeps checking on the 15-minute cron until it accepts a report or the Toronto date changes. The timezone follows daylight saving. Only a valid report generated on the current Toronto date can replace the stored report. Duplicate, older, invalid, and unavailable reports leave the last accepted report in place under the normal freshness and retention rules.
+The Cloudflare Worker checks the folder every 15 minutes starting at 8:45 a.m. Toronto time. It selects the most recently uploaded matching JSON by Drive creation time. It considers direct, untrashed children whose names begin with `options-scan` and whose MIME type is JSON or whose names end in `.json`. Only a valid report generated on the current Toronto date can replace the stored report. The Worker keeps the last accepted report when the folder is empty, the latest file is invalid, or Drive is unavailable. The existing freshness and retention rules apply.
 
-1. Enable the Google Drive API for the reader's Google Cloud project. Create a dedicated service account and share only the report file with its email as **Viewer**. Keep the file private.
-2. Add `OPTIONS_SCAN_DRIVE_FILE_ID` and `OPTIONS_SCAN_DRIVE_SERVICE_ACCOUNT_JSON` to the production Worker's configured secrets. The file ID is the portion after `/file/d/` in its Drive URL. The credential must be the service-account JSON as a string within `CLOUDFLARE_PROVIDER_SECRETS_JSON`. Keep the key out of source control and task instructions.
-3. Follow the [release process](release-process.md) to activate the scheduled importer in production. The Cloudflare Worker owns the schedule. Next.js and Docker can still use the authenticated publication API below.
+1. Enable the Google Drive API in the reader’s Google Cloud project. Grant the existing service-account email **Viewer** access to the option-scanner folder so future uploads inherit access.
+2. Use the existing `OPTIONS_SCAN_DRIVE_SERVICE_ACCOUNT_JSON` Worker secret. The credential is the service-account JSON as a string in `CLOUDFLARE_PROVIDER_SECRETS_JSON`. Keep the key out of source control and task instructions. The fixed-file ID can be removed from the provider secrets after rollout.
+3. Follow the [release process](release-process.md) to activate the folder import in production. Next.js and Docker can use the authenticated publication API below.
 
 ## Publish a completed report
 

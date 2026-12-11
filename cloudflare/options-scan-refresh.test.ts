@@ -38,9 +38,8 @@ it("starts at 8:45 Toronto time in winter and summer", async () => {
   await expect(refreshOptionsScanFromDrive({}, Date.parse("2026-07-08T12:45:00Z"))).resolves.toBe("disabled");
 });
 
-it("skips missing configuration and rejects a partial configuration before downloading", async () => {
-  await expect(refreshOptionsScanFromDrive({}, scheduledAt)).resolves.toBe("disabled");
-  await expect(refreshOptionsScanFromDrive({ OPTIONS_SCAN_DRIVE_FILE_ID: "example" }, scheduledAt)).rejects.toThrow("service account");
+it("does not call Drive without service-account credentials", async () => {
+  await expect(refreshOptionsScanFromDrive({ OPTIONS_SCAN_DRIVE_SERVICE_ACCOUNT_JSON: " " }, scheduledAt)).resolves.toBe("disabled");
   expect(download).not.toHaveBeenCalled();
 });
 
@@ -54,7 +53,6 @@ it("publishes today's Drive report through the real Worker store and preserves i
       },
     } } });
     const env = {
-      OPTIONS_SCAN_DRIVE_FILE_ID: "example",
       OPTIONS_SCAN_DRIVE_SERVICE_ACCOUNT_JSON: "fixture",
       REQUEST_GATE: {
         idFromName: (name: string) => name,
@@ -67,12 +65,14 @@ it("publishes today's Drive report through the real Worker store and preserves i
     await runWithWorkerStorage(env, async () => {
       const lateTick = Date.parse("2026-12-07T15:00:00Z");
       expect(await refreshOptionsScanFromDrive(env, lateTick)).toBe("created");
-      download.mockClear();
-      expect(await refreshOptionsScanFromDrive(env, lateTick)).toBe("already-current");
-      expect(download).not.toHaveBeenCalled();
-      expect(await refreshOptionsScanFromDrive(env, scheduledAt)).toBe("unchanged");
-      download.mockResolvedValueOnce({ ...report, generatedAt: "2026-12-07T13:31:00Z" });
+      const newer = { ...report, generatedAt: "2026-12-07T13:33:00Z" };
+      download.mockResolvedValueOnce(newer);
+      expect(await refreshOptionsScanFromDrive(env, lateTick)).toBe("created");
+      download.mockResolvedValueOnce(newer);
+      expect(await refreshOptionsScanFromDrive(env, lateTick)).toBe("unchanged");
       expect(await refreshOptionsScanFromDrive(env, scheduledAt)).toBe("conflict");
+      download.mockResolvedValueOnce(null);
+      expect(await refreshOptionsScanFromDrive(env, lateTick)).toBe("waiting-for-today");
       download.mockResolvedValueOnce({ ...report, reportDate: "2026-12-06", generatedAt: "2026-12-06T13:32:00Z", kind: "next-session" });
       expect(await refreshOptionsScanFromDrive(env, scheduledAt)).toBe("waiting-for-today");
       download.mockResolvedValueOnce({ ...report, sources: [] });
@@ -81,7 +81,7 @@ it("publishes today's Drive report through the real Worker store and preserves i
         source: "published",
         stale: false,
         publicationAvailable: true,
-        report: { generatedAt: "2026-12-07T13:32:00.000Z", horizons: report.horizons },
+        report: { generatedAt: "2026-12-07T13:33:00.000Z", horizons: report.horizons },
       });
     });
   } finally {

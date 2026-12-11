@@ -2,6 +2,8 @@ import {
   OPTIONS_SCAN_AGGRESSIVE_ABOVE,
   OPTIONS_SCAN_CONTEXT_MAX_AGE_MS,
   OPTIONS_SCAN_DEFENSIVE_AT_MOST,
+  OPTIONS_SCAN_DRIVE_FOLDER_ID,
+  OPTIONS_SCAN_FILE_PREFIX,
   OPTIONS_SCAN_MAX_ADVERSE_PILLARS,
   OPTIONS_SCAN_MAX_BYTES,
   OPTIONS_SCAN_MIN_COVERAGE,
@@ -26,7 +28,7 @@ Assess each pillar using its score, observation date, rationale and weekly chang
 
 Use source-backed underlying prices or premarket moves with exact timestamps. Give thesis, catalyst, underlying entry trigger and invalidation, main risk, and verified earnings date where available. Verify the exact ticker, side, expiry and strike in the chain. Timestamp option bid and ask, open interest and implied volatility, and label the quote current, delayed, prior-session or unverified. If only the listing is verified, leave unverified metrics null. If the exact listing cannot be verified, set contract to null. Don't use a prior close or last trade as current bid–ask. If a time or metric cannot be verified, omit that observation. Cite the real HTTPS source URLs used. Exclude names if you cannot verify the underlying quote with a timestamp. Deliver a research report with conditional setups.
 
-Return the complete report as one JSON object. If file creation is available, deliver a downloadable .json file and show its six list counts in the message. Otherwise return the object directly without surrounding markdown. Count each list before delivery. If the scheduled task has a configured Google Drive destination, replace the existing JSON file contents at the exact configured file ID, preserve its permissions, and verify the file metadata. If Drive upload fails, retain the downloadable JSON and report the failure. The publisher transfers the JSON object to Macro Environment Monitor. Use exactly this shape:
+Return the complete report as one JSON object. If file creation is available, deliver a downloadable .json file and show its six list counts in the message. Otherwise return the object directly without surrounding markdown. Count each list before delivery. Use exactly this shape:
 {
   "version": 1,
   "reportDate": "YYYY-MM-DD in Toronto",
@@ -63,5 +65,7 @@ Use kind "next-session" for a closure and "premarket" for an open trading day. R
 
 Use a number for changePercent, text for catalyst and YYYY-MM-DD for earnings when verified. Each pillarIds item must be one of liquidity, rates, inflation, labor, credit, breadth, growth, earnings, positioning. If contract is verified, use the shape {"expiry":"YYYY-MM-DD","strike":0.01,"asOf":null,"quoteStatus":"unverified","bid":null,"ask":null,"openInterest":null,"impliedVolatility":null}. Use numeric bid, ask, openInterest, and impliedVolatility in percentage points. Use a full ISO-8601 timestamp for current or delayed option quotes from the target session. For prior-session snapshots give the observed date or timestamp. All non-null contract metrics must come from the same asOf observation. For example, with a current bid–ask and a prior-session open interest observation, leave openInterest null. Use null for undated option metrics. Keep one-month and one-year theses, catalysts, event research, and invalidations appropriate to those horizons; anchor them to dates and do not fabricate a catalyst or long-dated contract.
 
-Keep the JSON under ${OPTIONS_SCAN_MAX_BYTES / 1_024} KiB. Limit summary to 3,000 characters, thesis to 700, risk to 500, catalyst to 350, entry and invalidation to 250 each, and each source list to 12 entries. Each listed candidate needs at least one source. Do not add source citations outside the JSON object.`;
+Keep the JSON under ${OPTIONS_SCAN_MAX_BYTES / 1_024} KiB. Limit summary to 3,000 characters, thesis to 700, risk to 500, catalyst to 350, entry and invalidation to 250 each, and each source list to 12 entries. Each listed candidate needs at least one source. Do not add source citations outside the JSON object.
+
+Required Google Drive publication step for every run: Generate and validate the complete report as a local JSON file and check all six list counts and ticker uniqueness. Build its filename from the report’s generatedAt converted to UTC, using ${OPTIONS_SCAN_FILE_PREFIX}-YYYY-MM-DDTHH-mm-ss.SSSZ.json (for example, ${OPTIONS_SCAN_FILE_PREFIX}-2026-12-11T13-30-00.000Z.json). Upload that exact file as application/json to the option-scanner folder at https://drive.google.com/drive/folders/${OPTIONS_SCAN_DRIVE_FOLDER_ID}. Use the connected Google Drive upload_file action with the absolute file path as file_uri, the timestamped name as file_name, and ${OPTIONS_SCAN_DRIVE_FOLDER_ID} as parent_folder_id. For an upload retry, check the target folder for the exact filename first and reuse a confirmed identical upload. Verify the uploaded file by reading its Drive metadata and checking its name, parent folder, MIME type, and checksum when available. Include the verified Drive link and all six counts in the task reply. If upload or verification fails, attach the complete downloadable JSON and state which step failed. Report any list shortfall and use only sourced entries.`;
 }

@@ -21,7 +21,7 @@ const worker = {
       }),
       runWithWorkerStorage(env, async () => {
         const result = await refreshOptionsScanFromDrive(env, controller.scheduledTime);
-        if (result !== "outside-window" && result !== "disabled" && result !== "already-current") {
+        if (result !== "outside-window" && result !== "disabled" && result !== "unchanged") {
           console.info("Options scan Drive import:", result);
         }
       }),

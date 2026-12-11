@@ -17,23 +17,17 @@ function optionsScanLocalMinutes(scheduledAt: number) {
 export async function refreshOptionsScanFromDrive(env: OptionsScanDriveEnv, scheduledAt: number) {
   const minutes = optionsScanLocalMinutes(scheduledAt);
   if (minutes < 8 * 60 + 45) return "outside-window";
-  if (!env.OPTIONS_SCAN_DRIVE_FILE_ID && !env.OPTIONS_SCAN_DRIVE_SERVICE_ACCOUNT_JSON) return "disabled";
-  if (!env.OPTIONS_SCAN_DRIVE_FILE_ID || !env.OPTIONS_SCAN_DRIVE_SERVICE_ACCOUNT_JSON) {
-    throw new Error("Options scan Drive import requires both the file ID and service account credentials.");
-  }
+  if (!env.OPTIONS_SCAN_DRIVE_SERVICE_ACCOUNT_JSON?.trim()) return "disabled";
 
   const store = createOptionsScanStore();
   if (!store) throw new Error("Options scan Drive import requires report storage.");
 
   const now = new Date(scheduledAt);
+  const downloaded = await downloadOptionsScanFromDrive(env);
+  if (downloaded === null) return "waiting-for-today";
+
   const today = optionsScanDate(now);
-  if (minutes > 9 * 60 + 30) {
-    const stored = await store.get();
-    if (stored && typeof stored === "object" && "reportDate" in stored && stored.reportDate === today) {
-      return "already-current";
-    }
-  }
-  const report = parseOptionsScanReport(await downloadOptionsScanFromDrive(env));
+  const report = parseOptionsScanReport(downloaded);
   const generatedAt = report.generatedAt;
   if (report.reportDate !== today || isOptionsScanStale(report, now)) return "waiting-for-today";
   if (!generatedAt || Date.parse(generatedAt) > scheduledAt + 5 * 60_000) {
