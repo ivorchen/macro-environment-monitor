@@ -19,7 +19,7 @@ Weak pillars score 40 or less. The task weighs each pillar's observation date, r
 
 ## Scheduled Google Drive import
 
-The daily 8:30 a.m. Toronto task validates the JSON and counts all six lists before uploading the report to the private [option-scanner folder](https://drive.google.com/drive/folders/13mJiHcbYoZayOJDjBxEske-DpRa8nQ8t). It names each upload `options-scan-YYYY-MM-DDTHH-mm-ss.SSSZ.json` using the report’s UTC `generatedAt`. The task owner needs permission to add files to the folder. The task verifies the new file and retains the chat download if publication fails.
+The daily 8:30 a.m. Toronto task validates the JSON and counts all six lists before uploading the report to the private [option-scanner folder](https://drive.google.com/drive/folders/13mJiHcbYoZayOJDjBxEske-DpRa8nQ8t). It names each upload `options-scan-YYYY-MM-DDTHH-mm-ss.SSSZ.json` using the report’s UTC `generatedAt`. An evening rerun targeting a later trading session uses `kind: "next-session"` and keeps the Toronto generation date as `reportDate`. The task owner needs permission to add files to the folder. The task verifies the new file and retains the chat download if publication fails.
 
 The Cloudflare Worker checks the folder every 15 minutes starting at 8:45 a.m. Toronto time. It selects the most recently uploaded matching JSON by Drive creation time. It considers direct, untrashed children whose names begin with `options-scan` and whose MIME type is JSON or whose names end in `.json`. Only a valid report generated on the current Toronto date can replace the stored report. The Worker keeps the last accepted report when the folder is empty, the latest file is invalid, or Drive is unavailable. The existing freshness and retention rules apply.
 
